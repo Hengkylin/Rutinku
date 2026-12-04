@@ -8,10 +8,15 @@
          Supabase ("Failed host lookup"). Manifest debug/profile sudah punya. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- P12: data aplikasi (sesi login, rutinitas, foto, log) tidak ikut
+         backup Android / pindah HP. Android 12+ memakai dataExtractionRules. -->
     <application
         android:label="RutinKu"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -7,6 +7,7 @@ Dokumen ini menjelaskan rancangan arsitektur, tumpukan teknologi (*tech stack*),
 * **Bahasa Pemrograman:** Dart (`^3.13.4`, mendukung *Null Safety* & *Object-Oriented*).
 * **State Management:** Riverpod (`flutter_riverpod` — `AsyncNotifier` & `Notifier` untuk manajemen *state* reaktif).
 * **Penyimpanan Lokal:** `shared_preferences` (`SharedPreferences` untuk persistensi data kebiasaan harian di perangkat).
+* **Penyimpanan Rahasia:** `flutter_secure_storage` (sesi login Supabase dienkripsi dengan Android Keystore lewat `SecureSessionStorage`; backup Android dimatikan lewat `allowBackup="false"` + `data_extraction_rules.xml`).
 * **Backend & Database (BaaS):** Supabase (`supabase_flutter` — **Supabase Auth** untuk autentikasi pengguna & **PostgreSQL JSONB** pada tabel `user_data` untuk Cloud Sync).
 * **Sistem Notifikasi Lokal:** `flutter_local_notifications` & `timezone` (penjadwalan pengingat harian sesuai zona waktu lokal pengguna).
 * **Kamera & Penyimpanan Media:** `image_picker` & `path_provider` (fitur *Visual Habit Journal* / *"Abadikan Momen"*).
@@ -117,6 +118,7 @@ rutinku_flutter/
 │   │
 │   ├── services/                         # Layanan eksternal, sistem perangkat, & logika statistik
 │   │   ├── app_logger.dart               # AppLogger: log ke logcat + file berotasi, penangkap error tak tertangkap
+│   │   ├── secure_session_storage.dart   # Sesi login Supabase terenkripsi (Keystore) + migrasi dari SharedPreferences
 │   │   ├── analytics_service.dart        # AnalyticsService: statistik kebiasaan (konsistensi, hari terlewat, komparasi mingguan)
 │   │   ├── auth_service.dart             # Pembungkus Supabase Auth (login, register, resetPassword, verifyRecoveryCode, updatePassword, pesan error)
 │   │   └── notification_service.dart     # Singleton flutter_local_notifications & konfigurasi timezone
@@ -158,7 +160,7 @@ rutinku_flutter/
 ├── android/app/src/main/AndroidManifest.xml  # intent-filter deep link io.supabase.rutinku://login-callback/ (link verifikasi)
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (273 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (283 Unit & Widget Test)
 │   ├── app_logger_test.dart              # Unit test AppLogger (format, file, rotasi, stack trace, log Supabase, sensor level & email)
 │   ├── log_viewer_screen_test.dart       # Widget test Log Aplikasi (tampil, salin, muat ulang, hapus dengan konfirmasi)
 │   ├── analytics_service_test.dart       # Unit test AnalyticsService (data mock, tanggal acuan tetap, hitungan matematis)
@@ -176,6 +178,7 @@ rutinku_flutter/
 │   ├── habit_model_test.dart             # Unit test HabitRecord & HabitModel (serialisasi, check-in, progres, streak, progres mingguan)
 │   ├── habit_write_queue_test.dart       # Unit test antrian tulis HabitRepository: check-in cepat tidak saling menimpa (issue #6)
 │   ├── network_error_test.dart           # Izin INTERNET di manifest release + pesan error jaringan AuthService
+│   ├── secure_storage_test.dart          # Sesi login terenkripsi, migrasi token lama, manifest tanpa backup (P12)
 │   ├── reminder_screen_test.dart         # Widget test halaman Pengingat (urutan, status, form edit, izin, lonceng Dashboard)
 │   ├── reminder_skip_completed_test.dart # Unit test pengingat dilewati hari ini setelah rutinitas selesai (issue #7)
 │   ├── schedule_days_test.dart           # Jadwal per hari: model, streak, progres, analitik, alarm mingguan, form, kartu, Dashboard
