@@ -41,6 +41,7 @@ HP uji: Android (serial `RRGYA00ZE0X`), dihubungkan lewat `adb`.
 | --- | --- | --- |
 | `adb shell dumpsys package com.example.rutinku_flutter` → `pkgFlags` | `[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP KILL_AFTER_RESTORE ]` — **`ALLOW_BACKUP` aktif**: Android boleh mem-backup data aplikasi | `[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]` — **`ALLOW_BACKUP` hilang** (build debug 1.3.0-dev.2+11; `DEBUGGABLE` muncul karena build debug) |
 | Isi SharedPreferences (build debug, `run-as`) | [isi: ada `sb-…-auth-token` berisi token teks biasa] | `Select-String "auth-token"` pada `FlutterSharedPreferences.xml` **tidak menemukan apa pun**; sesi berada di `FlutterSecureStorage.xml` (terenkripsi, dikelola `FlutterSecureKeyStorage.xml` + Android Keystore) |
+| Isi `FlutterSecureStorage.xml` (`run-as … cat`) | – | Kunci `…_sb-vlwkzlbyxnxqnflbjuap-auth-token` hanya berisi **ciphertext Base64** (bukan JSON token). Kuncinya disimpan sebagai keyset Tink terbungkus Keystore: `AesSivKey` untuk nama kunci dan `AesGcmKey` untuk nilai, sehingga tanpa Android Keystore di HP ini isinya tidak bisa dibaca. |
 | Setelah update, pengguna tetap login | – | [isi] |
 
 Catatan: `adb shell bmgr backupnow com.example.rutinku_flutter` sudah menjawab *"Backup is not allowed"* pada versi lama, karena backup lewat `adb` dibatasi oleh sistem/transport backup di HP ini. Perintah itu tidak membedakan sebelum dan sesudah, sehingga bukti yang dipakai adalah flag `ALLOW_BACKUP` dari `dumpsys`, yang langsung mencerminkan isi manifest.
