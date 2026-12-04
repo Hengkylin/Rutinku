@@ -28,9 +28,10 @@ Branch: `v1.0_dev` · Versi: `1.3.0-dev.2+11`
 
 | Perintah | Hasil |
 | --- | --- |
-| `flutter analyze` | [isi] |
-| `flutter test` | [isi: 283 tes lulus] |
-| GitHub Actions (push `v1.0_dev`) | [isi: run #, screenshot] |
+| `flutter pub get` | `flutter_secure_storage 10.3.4` terpasang |
+| `flutter analyze` | `No issues found!` |
+| `flutter test` | `00:26 +283: All tests passed!` (termasuk 10 tes baru di `secure_storage_test.dart`) |
+| GitHub Actions (push `v1.0_dev`, commit `4c31c19`) | Run **#35** *Success* (5m 45s): Analyze & Test, Build APK, Deploy Live (dev-latest) hijau; ringkasan **283 total, 283 passed, 0 failed** |
 
 ### B. Pengujian di HP (sebelum vs sesudah)
 
@@ -38,8 +39,8 @@ HP uji: Android (serial `RRGYA00ZE0X`), dihubungkan lewat `adb`.
 
 | Pemeriksaan | Sebelum (APK dev-latest lama) | Sesudah (APK baru) |
 | --- | --- | --- |
-| `adb shell dumpsys package com.example.rutinku_flutter` → `pkgFlags` | `[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP KILL_AFTER_RESTORE ]` — **`ALLOW_BACKUP` aktif**: Android boleh mem-backup data aplikasi | [isi: tanpa `ALLOW_BACKUP`] |
-| Isi SharedPreferences (build debug, `run-as`) | [opsional: ada `sb-…-auth-token` berisi token] | [opsional: kunci itu tidak ada] |
+| `adb shell dumpsys package com.example.rutinku_flutter` → `pkgFlags` | `[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP KILL_AFTER_RESTORE ]` — **`ALLOW_BACKUP` aktif**: Android boleh mem-backup data aplikasi | `[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]` — **`ALLOW_BACKUP` hilang** (build debug 1.3.0-dev.2+11; `DEBUGGABLE` muncul karena build debug) |
+| Isi SharedPreferences (build debug, `run-as`) | [isi: ada `sb-…-auth-token` berisi token teks biasa] | `Select-String "auth-token"` pada `FlutterSharedPreferences.xml` **tidak menemukan apa pun**; sesi berada di `FlutterSecureStorage.xml` (terenkripsi, dikelola `FlutterSecureKeyStorage.xml` + Android Keystore) |
 | Setelah update, pengguna tetap login | – | [isi] |
 
 Catatan: `adb shell bmgr backupnow com.example.rutinku_flutter` sudah menjawab *"Backup is not allowed"* pada versi lama, karena backup lewat `adb` dibatasi oleh sistem/transport backup di HP ini. Perintah itu tidak membedakan sebelum dan sesudah, sehingga bukti yang dipakai adalah flag `ALLOW_BACKUP` dari `dumpsys`, yang langsung mencerminkan isi manifest.
