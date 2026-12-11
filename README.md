@@ -50,7 +50,7 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 2. **Persistensi Lokal & Sinkronisasi Cloud Sukses:** Data kebiasaan tersimpan utuh di perangkat meskipun aplikasi ditutup; perubahan terkirim otomatis ke Supabase dalam hitungan detik saat online; dan setelah *Clear storage* atau login di HP Android lain, seluruh kebiasaan beserta pengingatnya kembali tanpa input ulang.
 3. **Notifikasi *Background* & Kamera Berfungsi Aman:** Pengingat lokal muncul sesuai jadwal yang ditentukan pengguna dan fitur *"Abadikan Momen"* berhasil menyimpan foto jurnal kebiasaan tanpa menyebabkan *crash* meskipun izin perangkat ditolak atau aksi dibatalkan.
 4. **Keamanan & Privasi:** Token login tidak tersimpan sebagai teks biasa di perangkat, `ALLOW_BACKUP` tidak aktif pada aplikasi terpasang, dan login dengan akun lain di HP yang sama tidak menampilkan rutinitas akun sebelumnya.
-5. **Akurasi Logika Waktu & Pengujian Terverifikasi:** Perhitungan *streak* bertambah saat *check-in*, mendukung toleransi hari berjalan serta mode istirahat, dan seluruh **319 Unit & Widget Test** lulus 100% (`flutter test` & `flutter analyze` bersih tanpa isu).
+5. **Akurasi Logika Waktu & Pengujian Terverifikasi:** Perhitungan *streak* bertambah saat *check-in*, mendukung toleransi hari berjalan serta mode istirahat, dan seluruh **329 Unit & Widget Test** lulus 100% (`flutter test` & `flutter analyze` bersih tanpa isu).
 
 ## Alur Branch & CI/CD
 
