@@ -8,6 +8,7 @@ import '../widgets/app_snackbar.dart';
 import '../widgets/auth_input_decoration.dart';
 import '../widgets/primary_button.dart';
 import 'main_screen.dart';
+import '../theme/app_colors.dart';
 
 /// Halaman Registrasi akun baru berbasis Supabase Auth.
 class RegisterScreen extends StatefulWidget {
@@ -20,8 +21,6 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  static const _navy = Color(0xFF1E293B);
-  static const _lime = Color(0xFFD9F99D);
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -57,7 +56,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         icon: const Icon(
           Icons.mark_email_unread_outlined,
           size: 40,
-          color: _navy,
+          color: AppColors.navy,
         ),
         title: const Text('Cek Email Anda'),
         content: Text(
@@ -70,7 +69,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ElevatedButton(
             key: const Key('register_verify_email_ok'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: _navy,
+              backgroundColor: AppColors.navy,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -131,7 +130,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -147,11 +146,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     child: Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: _navy,
+                        color: AppColors.navy,
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
-                            color: _navy.withValues(alpha: 0.25),
+                            color: AppColors.navy.withValues(alpha: 0.25),
                             blurRadius: 20,
                             offset: const Offset(0, 8),
                           ),
@@ -160,7 +159,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: const Icon(
                         Icons.person_add_alt_1_rounded,
                         size: 44,
-                        color: _lime,
+                        color: AppColors.lime,
                       ),
                     ),
                   ),
@@ -171,7 +170,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: _navy,
+                      color: AppColors.navy,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -233,7 +232,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   _obscurePassword
                                       ? Icons.visibility_off_outlined
                                       : Icons.visibility_outlined,
-                                  color: const Color(0xFF64748B),
+                                  color: AppColors.slate500,
                                 ),
                                 onPressed: () => setState(
                                   () => _obscurePassword = !_obscurePassword,
@@ -259,7 +258,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   _obscureConfirmPassword
                                       ? Icons.visibility_off_outlined
                                       : Icons.visibility_outlined,
-                                  color: const Color(0xFF64748B),
+                                  color: AppColors.slate500,
                                 ),
                                 onPressed: () => setState(
                                   () => _obscureConfirmPassword =
@@ -290,7 +289,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       key: const Key('register_login_link'),
                       onPressed: _isLoading ? null : _goToLogin,
                       style: TextButton.styleFrom(
-                        foregroundColor: _navy,
+                        foregroundColor: AppColors.navy,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,

@@ -8,6 +8,7 @@ import '../widgets/app_snackbar.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
 import '../widgets/primary_button.dart';
+import '../theme/app_colors.dart';
 
 /// Langkah 3 reset password: membuat password baru. Dibuka oleh
 /// `VerifyResetCodeScreen` setelah kode 6 digit dari email terverifikasi
@@ -22,7 +23,6 @@ class UpdatePasswordScreen extends StatefulWidget {
 }
 
 class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
-  static const _navy = Color(0xFF1E293B);
 
   final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
@@ -69,17 +69,17 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF8FAFC),
-        foregroundColor: _navy,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.navy,
         elevation: 0,
         title: const Text(
           'Password Baru',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: _navy,
+            color: AppColors.navy,
           ),
         ),
       ),
@@ -191,7 +191,7 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
         suffix: IconButton(
           icon: Icon(
             obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-            color: const Color(0xFF64748B),
+            color: AppColors.slate500,
           ),
           onPressed: onToggle,
         ),

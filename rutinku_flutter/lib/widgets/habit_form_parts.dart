@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 /// Bagian tampilan yang dipakai bersama oleh form Tambah & Edit Rutinitas
 /// (P9: sebelumnya ditulis ulang di kedua bottom sheet).
 
@@ -17,7 +19,7 @@ InputDecoration habitInputDecoration({String? hintText}) {
     filled: true,
     fillColor: Colors.white,
     enabledBorder: border(Colors.grey.shade200),
-    focusedBorder: border(const Color(0xFF1E293B)),
+    focusedBorder: border(AppColors.navy),
     errorBorder: border(Colors.red),
     focusedErrorBorder: border(Colors.red),
   );
@@ -36,7 +38,7 @@ class HabitFieldLabel extends StatelessWidget {
       style: const TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.w600,
-        color: Color(0xFF334155),
+        color: AppColors.slate700,
       ),
     );
   }
@@ -78,7 +80,7 @@ class HabitSheetHeader extends StatelessWidget {
             fontSize: 12,
             fontWeight: FontWeight.bold,
             letterSpacing: 1.0,
-            color: Color(0xFF64748B),
+            color: AppColors.slate500,
           ),
         ),
         const SizedBox(height: 6),
@@ -87,7 +89,7 @@ class HabitSheetHeader extends StatelessWidget {
           style: const TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF1E293B),
+            color: AppColors.navy,
           ),
         ),
         const SizedBox(height: 6),

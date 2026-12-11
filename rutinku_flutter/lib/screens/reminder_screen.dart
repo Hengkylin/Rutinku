@@ -7,6 +7,7 @@ import '../notifiers/today_notifier.dart';
 import '../services/notification_service.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/edit_habit_bottom_sheet.dart';
+import '../theme/app_colors.dart';
 
 /// Halaman Pengingat (dibuka dari ikon lonceng di Dashboard).
 ///
@@ -19,7 +20,6 @@ class ReminderScreen extends ConsumerWidget {
   /// Dapat diganti di tes; default singleton NotificationService.
   final NotificationService? notificationService;
 
-  static const _navy = Color(0xFF1E293B);
 
   /// "HH:mm" -> menit sejak 00:00; `null` jika format tidak valid.
   static int? minutesOf(String? time) {
@@ -70,13 +70,13 @@ class ReminderScreen extends ConsumerWidget {
 
     return Scaffold(
       key: const Key('reminder_screen'),
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           'Pengingat',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: _navy,
+        backgroundColor: AppColors.navy,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
       body: habitState.when(
@@ -110,7 +110,7 @@ class ReminderScreen extends ConsumerWidget {
             child: Text(
               'Belum ada rutinitas.\nTambahkan rutinitas di tab Tugas, lalu atur jam pengingatnya.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF64748B)),
+              style: TextStyle(color: AppColors.slate500),
             ),
           ),
         if (scheduled.isNotEmpty) ...[
@@ -137,7 +137,7 @@ class ReminderScreen extends ConsumerWidget {
               key: Key('reminder_item_${habit.id}'),
               habit: habit,
               icon: Icons.notifications_off_outlined,
-              iconColor: const Color(0xFF94A3B8),
+              iconColor: AppColors.slate400,
               subtitle: 'Ketuk untuk mengatur jam pengingat',
               onTap: () => _openEdit(context, habit),
             ),
@@ -179,7 +179,7 @@ class ReminderScreen extends ConsumerWidget {
             fontSize: 13,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.5,
-            color: Color(0xFF64748B),
+            color: AppColors.slate500,
           ),
         ),
       );
@@ -212,7 +212,7 @@ class _ReminderTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: Color(0xFFE2E8F0)),
+        side: const BorderSide(color: AppColors.slate200),
       ),
       child: ListTile(
         onTap: onTap,
@@ -223,11 +223,11 @@ class _ReminderTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontWeight: FontWeight.w600,
-            color: Color(0xFF334155),
+            color: AppColors.slate700,
           ),
         ),
         subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right, color: Color(0xFF94A3B8)),
+        trailing: const Icon(Icons.chevron_right, color: AppColors.slate400),
       ),
     );
   }

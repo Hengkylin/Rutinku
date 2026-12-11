@@ -88,6 +88,22 @@ void main() {
     });
   });
 
+  group('Tanpa duplikasi — warna (langkah D)', () {
+    test('warna utama hanya dideklarasi di AppColors', () {
+      const allowed = {'lib/theme/app_colors.dart'};
+      for (final hex in [
+        '0xFF1E293B', // navy
+        '0xFFD9F99D', // lime
+        '0xFFF8FAFC', // background
+        '0xFF64748B', // slate500
+        '0xFFE2E8F0', // slate200
+      ]) {
+        expect(filesContaining(hex, allowed: allowed), isEmpty, reason: hex);
+      }
+      expect(filesContaining(RegExp(r'static const _(navy|lime)\b')), isEmpty);
+    });
+  });
+
   group('Pemisahan tanggung jawab (fitur Profil)', () {
     String src(String path) => sources[path]!;
 

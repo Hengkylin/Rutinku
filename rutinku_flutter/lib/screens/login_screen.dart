@@ -9,6 +9,7 @@ import '../widgets/auth_input_decoration.dart';
 import '../widgets/primary_button.dart';
 import 'log_viewer_screen.dart';
 import 'main_screen.dart';
+import '../theme/app_colors.dart';
 
 /// Halaman Login berbasis Supabase Auth.
 class LoginScreen extends StatefulWidget {
@@ -21,8 +22,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const _navy = Color(0xFF1E293B);
-  static const _lime = Color(0xFFD9F99D);
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -79,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -104,11 +103,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: _navy,
+                          color: AppColors.navy,
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: _navy.withValues(alpha: 0.25),
+                              color: AppColors.navy.withValues(alpha: 0.25),
                               blurRadius: 20,
                               offset: const Offset(0, 8),
                             ),
@@ -117,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: const Icon(
                           Icons.task_alt_rounded,
                           size: 44,
-                          color: _lime,
+                          color: AppColors.lime,
                         ),
                       ),
                     ),
@@ -129,7 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.bold,
-                      color: _navy,
+                      color: AppColors.navy,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -192,7 +191,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   _obscurePassword
                                       ? Icons.visibility_off_outlined
                                       : Icons.visibility_outlined,
-                                  color: const Color(0xFF64748B),
+                                  color: AppColors.slate500,
                                 ),
                                 onPressed: () => setState(
                                   () => _obscurePassword = !_obscurePassword,
@@ -211,7 +210,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   : () => Navigator.of(context)
                                       .pushNamed(AppRoutes.forgotPassword),
                               style: TextButton.styleFrom(
-                                foregroundColor: _navy,
+                                foregroundColor: AppColors.navy,
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                   vertical: 4,
@@ -246,7 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           : () => Navigator.of(context)
                               .pushNamed(AppRoutes.register),
                       style: TextButton.styleFrom(
-                        foregroundColor: _navy,
+                        foregroundColor: AppColors.navy,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 8,

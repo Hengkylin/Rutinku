@@ -6,6 +6,7 @@ import '../notifiers/habit_notifier.dart';
 import '../notifiers/today_notifier.dart';
 import 'app_snackbar.dart';
 import 'edit_habit_bottom_sheet.dart';
+import '../theme/app_colors.dart';
 
 class HabitCard extends ConsumerWidget {
   final HabitModel habit;
@@ -77,11 +78,11 @@ class HabitCard extends ConsumerWidget {
     Color cardBgColor = Colors.white;
     Color cardBorderColor = Colors.grey.shade200;
     if (isRest) {
-      cardBgColor = const Color(0xFFF8FAFC);
+      cardBgColor = AppColors.background;
       cardBorderColor = const Color(0xFFCBD5E1);
     } else if (isSkipped || isOffToday) {
-      cardBgColor = const Color(0xFFF8FAFC);
-      cardBorderColor = const Color(0xFFE2E8F0);
+      cardBgColor = AppColors.background;
+      cardBorderColor = AppColors.slate200;
     }
 
     return GestureDetector(
@@ -102,14 +103,14 @@ class HabitCard extends ConsumerWidget {
               height: 52,
               decoration: BoxDecoration(
                 color: isRest
-                    ? const Color(0xFFE2E8F0)
+                    ? AppColors.slate200
                     : _getIconBackgroundColor(habit.title),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(
                 isRest ? Icons.hotel_outlined : _getIconData(habit.title),
                 color: isRest
-                    ? const Color(0xFF64748B)
+                    ? AppColors.slate500
                     : _getIconColor(habit.title),
                 size: 26,
               ),
@@ -157,7 +158,7 @@ class HabitCard extends ConsumerWidget {
                             fontWeight: FontWeight.w600,
                             color: isCompleted || isSkipped || isRest
                                 ? Colors.grey.shade500
-                                : const Color(0xFF334155),
+                                : AppColors.slate700,
                             decoration: (isCompleted || isSkipped)
                                 ? TextDecoration.lineThrough
                                 : null,
@@ -174,7 +175,7 @@ class HabitCard extends ConsumerWidget {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE2E8F0),
+                            color: AppColors.slate200,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Text(
@@ -182,7 +183,7 @@ class HabitCard extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569),
+                              color: AppColors.slate600,
                             ),
                           ),
                         ),
@@ -449,9 +450,9 @@ class HabitCard extends ConsumerWidget {
         height: 44,
         decoration: BoxDecoration(
           color: isCompleted
-              ? const Color(0xFFD9F99D)
+              ? AppColors.lime
               : (isRest
-                  ? const Color(0xFFE2E8F0)
+                  ? AppColors.slate200
                   : (isSkipped
                       ? const Color(0xFFFEE2E2)
                       : Colors.grey.shade100)),
@@ -466,7 +467,7 @@ class HabitCard extends ConsumerWidget {
           color: isCompleted
               ? Colors.black87
               : (isRest
-                  ? const Color(0xFF475569)
+                  ? AppColors.slate600
                   : (isSkipped
                       ? const Color(0xFFDC2626)
                       : Colors.grey.shade400)),
@@ -506,7 +507,7 @@ class HabitCard extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
-                color: isCompleted ? doneColor : const Color(0xFF475569),
+                color: isCompleted ? doneColor : AppColors.slate600,
               ),
             ),
           ),
@@ -551,7 +552,7 @@ class HabitCard extends ConsumerWidget {
               child: const SizedBox(
                 width: 48,
                 height: 48,
-                child: Icon(Icons.add, color: Color(0xFF1E293B), size: 22),
+                child: Icon(Icons.add, color: AppColors.navy, size: 22),
               ),
             ),
           ),

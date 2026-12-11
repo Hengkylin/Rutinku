@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 /// Tombol aksi utama RutinKu (navy, sudut 14, teks tebal) dengan status
 /// loading. Dipakai bersama oleh kelima layar autentikasi agar tampilannya
 /// seragam dan tidak ditulis ulang di setiap layar.
@@ -10,8 +12,6 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.isLoading = false,
   });
-
-  static const Color navy = Color(0xFF1E293B);
 
   final String text;
 
@@ -25,7 +25,7 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
-        backgroundColor: navy,
+        backgroundColor: AppColors.navy,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

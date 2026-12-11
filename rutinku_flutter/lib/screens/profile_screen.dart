@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/profile_form.dart';
 import 'log_viewer_screen.dart';
+import '../theme/app_colors.dart';
 
 /// Halaman Profil. Hanya menampilkan state dari `profileNotifierProvider`:
 /// loading, error + "Coba Lagi", empty state (nama belum diisi), atau form
@@ -14,8 +15,6 @@ import 'log_viewer_screen.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  static const _navy = Color(0xFF1E293B);
-  static const _lime = Color(0xFFD9F99D);
 
   /// Email akun yang login, lewat [AuthService] (layar tidak mengakses
   /// Supabase langsung). `null` jika belum login / Supabase belum siap (tes).
@@ -32,7 +31,7 @@ class ProfileScreen extends ConsumerWidget {
     final profileState = ref.watch(profileNotifierProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           'Profil Saya',
@@ -42,7 +41,7 @@ class ProfileScreen extends ConsumerWidget {
             fontSize: 20,
           ),
         ),
-        backgroundColor: _navy,
+        backgroundColor: AppColors.navy,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
@@ -94,7 +93,7 @@ class ProfileScreen extends ConsumerWidget {
           Text(
             errorText(error),
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFF475569)),
+            style: const TextStyle(color: AppColors.slate600),
           ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
@@ -173,7 +172,7 @@ class ProfileScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: _navy,
+        color: AppColors.navy,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -182,10 +181,10 @@ class ProfileScreen extends ConsumerWidget {
             width: 56,
             height: 56,
             decoration: const BoxDecoration(
-              color: _lime,
+              color: AppColors.lime,
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.person_rounded, color: _navy, size: 30),
+            child: const Icon(Icons.person_rounded, color: AppColors.navy, size: 30),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -195,7 +194,7 @@ class ProfileScreen extends ConsumerWidget {
                 const Text(
                   'Akun RutinKu',
                   style: TextStyle(
-                    color: _lime,
+                    color: AppColors.lime,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -231,10 +230,10 @@ class ProfileScreen extends ConsumerWidget {
       child: ListTile(
         key: const Key('profile_log_entry'),
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        leading: const Icon(Icons.receipt_long_rounded, color: _navy),
+        leading: const Icon(Icons.receipt_long_rounded, color: AppColors.navy),
         title: const Text(
           'Log Aplikasi',
-          style: TextStyle(fontWeight: FontWeight.w600, color: _navy),
+          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.navy),
         ),
         subtitle: const Text('Lihat & salin log untuk melaporkan masalah'),
         trailing: const Icon(Icons.chevron_right_rounded),

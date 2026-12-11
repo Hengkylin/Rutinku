@@ -9,6 +9,7 @@ import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
 import '../widgets/primary_button.dart';
 import 'verify_reset_code_screen.dart';
+import '../theme/app_colors.dart';
 
 /// Halaman Lupa Password: mengirim kode reset 6 digit ke email via Supabase
 /// Auth, lalu membuka layar Masukkan Kode.
@@ -22,7 +23,6 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  static const _navy = Color(0xFF1E293B);
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -75,10 +75,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF8FAFC),
-        foregroundColor: _navy,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.navy,
         elevation: 0,
         leading: IconButton(
           key: const Key('forgot_password_back_button'),
@@ -91,7 +91,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: _navy,
+            color: AppColors.navy,
           ),
         ),
       ),

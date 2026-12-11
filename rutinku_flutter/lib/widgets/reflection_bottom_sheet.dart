@@ -6,6 +6,7 @@ import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import 'app_snackbar.dart';
 import 'primary_button.dart';
+import '../theme/app_colors.dart';
 
 class ReflectionBottomSheet extends ConsumerStatefulWidget {
   final HabitModel habit;
@@ -77,7 +78,7 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
                 ? 'Status "${widget.habit.title}" disetel Libur (Streak tetap aman!)'
                 : 'Jurnal refleksi berhasil disimpan!',
           ),
-          backgroundColor: const Color(0xFF334155),
+          backgroundColor: AppColors.slate700,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
         ),
@@ -146,7 +147,7 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E293B),
+                          color: AppColors.navy,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -172,7 +173,7 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
+                color: AppColors.slate700,
               ),
             ),
             const SizedBox(height: 10),
@@ -219,7 +220,7 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
+                color: AppColors.slate700,
               ),
             ),
             const SizedBox(height: 10),
@@ -287,7 +288,7 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF334155),
+                color: AppColors.slate700,
               ),
             ),
             const SizedBox(height: 8),
@@ -306,7 +307,7 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
                   fontSize: 13,
                 ),
                 filled: true,
-                fillColor: const Color(0xFFF8FAFC),
+                fillColor: AppColors.background,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide(color: Colors.grey.shade200),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 class TemplateScreen extends StatelessWidget {
   const TemplateScreen({super.key});
 
@@ -64,7 +66,7 @@ class TemplateScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -91,7 +93,7 @@ class TemplateScreen extends StatelessWidget {
               child: Text(
                 group['category'] as String,
                 style: const TextStyle(
-                  color: Color(0xFF64748B),
+                  color: AppColors.slate500,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -121,7 +123,7 @@ class TemplateScreen extends StatelessWidget {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: AppColors.slate100,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
@@ -135,7 +137,7 @@ class TemplateScreen extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF1E293B),
+                        color: AppColors.navy,
                       ),
                     ),
                     trailing: Row(
@@ -150,7 +152,7 @@ class TemplateScreen extends StatelessWidget {
                         ],
                         const Icon(
                           Icons.chevron_right,
-                          color: Color(0xFF94A3B8),
+                          color: AppColors.slate400,
                         ),
                       ],
                     ),
@@ -170,7 +172,7 @@ class TemplateScreen extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+                border: Border.all(color: AppColors.slate200, width: 1.5),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.03),

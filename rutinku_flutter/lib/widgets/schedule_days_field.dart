@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/habit_model.dart';
+import '../theme/app_colors.dart';
 
 /// Pilihan hari jadwal rutinitas (Sen..Min), dipakai bersama oleh form
 /// tambah dan edit rutinitas.
@@ -63,7 +64,7 @@ class ScheduleDaysField extends StatelessWidget {
             selected: active,
             showCheckmark: false,
             visualDensity: VisualDensity.compact,
-            selectedColor: const Color(0xFFE2E8F0),
+            selectedColor: AppColors.slate200,
             onSelected: enabled ? (_) => setDays(days) : null,
           );
         }
@@ -81,7 +82,7 @@ class ScheduleDaysField extends StatelessWidget {
                     label: Text(HabitModel.dayShortNames[day - 1]),
                     selected: selected.contains(day),
                     showCheckmark: false,
-                    selectedColor: const Color(0xFFD9F99D),
+                    selectedColor: AppColors.lime,
                     onSelected: enabled
                         ? (on) => setDays(on
                             ? [...selected, day]
@@ -108,7 +109,7 @@ class ScheduleDaysField extends StatelessWidget {
                 fontSize: 12,
                 color: state.hasError
                     ? Theme.of(context).colorScheme.error
-                    : const Color(0xFF64748B),
+                    : AppColors.slate500,
               ),
             ),
           ],

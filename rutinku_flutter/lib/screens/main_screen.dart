@@ -7,6 +7,7 @@ import 'analytics_screen.dart';
 import 'calendar_screen.dart';
 import 'dashboard_screen.dart';
 import 'profile_screen.dart';
+import '../theme/app_colors.dart';
 
 final bottomNavIndexProvider = StateProvider<int>((ref) => 0);
 
@@ -36,7 +37,7 @@ class MainScreen extends ConsumerWidget {
       builder: (context, constraints) {
         if (constraints.maxWidth >= wideLayoutBreakpoint) {
           return Scaffold(
-            backgroundColor: const Color(0xFFF8FAFC),
+            backgroundColor: AppColors.background,
             body: Row(
               children: [
                 SafeArea(

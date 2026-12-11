@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 /// Header layar autentikasi: ikon dalam kotak navy, judul, dan deskripsi.
 class AuthHeader extends StatelessWidget {
   const AuthHeader({
@@ -13,8 +15,6 @@ class AuthHeader extends StatelessWidget {
   final String title;
   final String subtitle;
 
-  static const _navy = Color(0xFF1E293B);
-  static const _lime = Color(0xFFD9F99D);
 
   @override
   Widget build(BuildContext context) {
@@ -25,17 +25,17 @@ class AuthHeader extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: _navy,
+              color: AppColors.navy,
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: _navy.withValues(alpha: 0.25),
+                  color: AppColors.navy.withValues(alpha: 0.25),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
               ],
             ),
-            child: Icon(icon, size: 44, color: _lime),
+            child: Icon(icon, size: 44, color: AppColors.lime),
           ),
         ),
         const SizedBox(height: 24),
@@ -45,7 +45,7 @@ class AuthHeader extends StatelessWidget {
           style: const TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.bold,
-            color: _navy,
+            color: AppColors.navy,
           ),
         ),
         const SizedBox(height: 8),

@@ -15,6 +15,7 @@ import '../utils/camera_helper.dart';
 import 'template_screen.dart';
 import 'reminder_screen.dart';
 import 'sync_screen.dart';
+import '../theme/app_colors.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -78,7 +79,7 @@ class DashboardScreen extends ConsumerWidget {
     final header = Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               decoration: const BoxDecoration(
-                color: Color(0xFF1E293B),
+                color: AppColors.navy,
                 borderRadius: BorderRadius.only(
                   bottomLeft: Radius.circular(30),
                   bottomRight: Radius.circular(30),
@@ -218,7 +219,7 @@ class DashboardScreen extends ConsumerWidget {
                               const Text(
                                 'PROGRES HARI INI',
                                 style: TextStyle(
-                                  color: Color(0xFFD9F99D),
+                                  color: AppColors.lime,
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 0.8,
@@ -262,7 +263,7 @@ class DashboardScreen extends ConsumerWidget {
                                   value: progressValue,
                                   strokeWidth: 6,
                                   backgroundColor: Colors.white12,
-                                  color: const Color(0xFFD9F99D),
+                                  color: AppColors.lime,
                                 ),
                               ),
                               Text(
@@ -291,7 +292,7 @@ class DashboardScreen extends ConsumerWidget {
                   Text(
                     _getFormattedDate(today),
                     style: const TextStyle(
-                      color: Color(0xFF94A3B8),
+                      color: AppColors.slate400,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1.5,
@@ -308,7 +309,7 @@ class DashboardScreen extends ConsumerWidget {
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E293B),
+                            color: AppColors.navy,
                           ),
                         ),
                       ),
@@ -319,13 +320,13 @@ class DashboardScreen extends ConsumerWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE2E8F0),
+                          color: AppColors.slate200,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           '$totalTargets target',
                           style: const TextStyle(
-                            color: Color(0xFF475569),
+                            color: AppColors.slate600,
                             fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
@@ -375,13 +376,13 @@ class DashboardScreen extends ConsumerWidget {
                               Container(
                                 padding: const EdgeInsets.all(24),
                                 decoration: const BoxDecoration(
-                                  color: Color(0xFFE2E8F0),
+                                  color: AppColors.slate200,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
                                   Icons.checklist_rounded,
                                   size: 56,
-                                  color: Color(0xFF64748B),
+                                  color: AppColors.slate500,
                                 ),
                               ),
                               const SizedBox(height: 20),
@@ -391,7 +392,7 @@ class DashboardScreen extends ConsumerWidget {
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1E293B),
+                                  color: AppColors.navy,
                                   height: 1.4,
                                 ),
                               ),
@@ -552,7 +553,7 @@ class DashboardScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         // Layout adaptif (P8):
         // - lebar >= 600 dan pendek (HP landscape) atau lebar >= 840
@@ -609,7 +610,7 @@ class DashboardScreen extends ConsumerWidget {
       floatingActionButton: FloatingActionButton(
         key: const Key('dashboard_add_button'),
         tooltip: 'Tambah rutinitas',
-        backgroundColor: const Color(0xFFD9F99D),
+        backgroundColor: AppColors.lime,
         foregroundColor: Colors.black87,
         onPressed: () async {
           final result = await Navigator.push(
@@ -760,7 +761,7 @@ class _AutoSyncDot extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: const Color(0xFF1E293B), width: 1.5),
+        border: Border.all(color: AppColors.navy, width: 1.5),
       ),
     );
   }

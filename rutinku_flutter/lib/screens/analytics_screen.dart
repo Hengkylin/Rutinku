@@ -6,14 +6,13 @@ import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import '../notifiers/today_notifier.dart';
 import '../services/analytics_service.dart';
+import '../theme/app_colors.dart';
 
 /// Halaman Analitik: hanya menampilkan hasil dari [AnalyticsService].
 /// Seluruh perhitungan ada di service, bukan di widget ini.
 class AnalyticsScreen extends ConsumerWidget {
   const AnalyticsScreen({super.key});
 
-  static const _navy = Color(0xFF1E293B);
-  static const _slate = Color(0xFF64748B);
   static const _positive = Color(0xFF16A34A);
   static const _negative = Color(0xFFDC2626);
 
@@ -38,7 +37,7 @@ class AnalyticsScreen extends ConsumerWidget {
   }
 
   static Color _deltaColor(double delta) {
-    if (delta.abs() < 0.05) return _slate;
+    if (delta.abs() < 0.05) return AppColors.slate500;
     return delta > 0 ? _positive : _negative;
   }
 
@@ -48,7 +47,7 @@ class AnalyticsScreen extends ConsumerWidget {
     final today = ref.watch(todayProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text(
@@ -59,7 +58,7 @@ class AnalyticsScreen extends ConsumerWidget {
             fontSize: 18,
           ),
         ),
-        backgroundColor: _navy,
+        backgroundColor: AppColors.navy,
         elevation: 0,
       ),
       body: habitState.when(
@@ -100,7 +99,7 @@ class AnalyticsScreen extends ConsumerWidget {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: _navy,
+            color: AppColors.navy,
           ),
         ),
         const SizedBox(height: 12),
@@ -199,7 +198,7 @@ class AnalyticsScreen extends ConsumerWidget {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: _navy,
+              color: AppColors.navy,
             ),
           ),
           const SizedBox(height: 4),
@@ -251,10 +250,10 @@ class AnalyticsScreen extends ConsumerWidget {
               width: 72,
               height: 72,
               decoration: const BoxDecoration(
-                color: Color(0xFFE2E8F0),
+                color: AppColors.slate200,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 36, color: _slate),
+              child: Icon(icon, size: 36, color: AppColors.slate500),
             ),
             const SizedBox(height: 16),
             Text(
@@ -263,7 +262,7 @@ class AnalyticsScreen extends ConsumerWidget {
               style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
-                color: _navy,
+                color: AppColors.navy,
               ),
             ),
             const SizedBox(height: 6),
@@ -336,7 +335,7 @@ class _SummaryCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: AnalyticsScreen._slate,
+              color: AppColors.slate500,
             ),
           ),
           const SizedBox(height: 4),
@@ -347,7 +346,7 @@ class _SummaryCard extends StatelessWidget {
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
-              color: AnalyticsScreen._navy,
+              color: AppColors.navy,
             ),
           ),
           const SizedBox(height: 4),
@@ -404,7 +403,7 @@ class _WeeklyBarChart extends StatelessWidget {
     required double bottomTitlesHeight,
   }) {
     final values = [lastWeek, thisWeek];
-    final colors = [const Color(0xFFCBD5E1), AnalyticsScreen._navy];
+    final colors = [const Color(0xFFCBD5E1), AppColors.navy];
 
     return BarChart(
       key: const Key('analytics_weekly_chart'),
@@ -459,7 +458,7 @@ class _WeeklyBarChart extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: AnalyticsScreen._navy,
+                              color: AppColors.navy,
                             ),
                           ),
                           Text(
@@ -493,7 +492,7 @@ class _WeeklyBarChart extends StatelessWidget {
                   backDrawRodData: BackgroundBarChartRodData(
                     show: true,
                     toY: 100,
-                    color: const Color(0xFFF1F5F9),
+                    color: AppColors.slate100,
                   ),
                 ),
               ],
