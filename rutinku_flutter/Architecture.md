@@ -100,6 +100,10 @@ flowchart LR
    * **`authInputDecoration()`** (`widgets/auth_input_decoration.dart`) — gaya `TextFormField` seragam untuk kelima layar autentikasi (Login, Register, Lupa Password, Masukkan Kode, Password Baru).
    * **`AuthHeader`** (`widgets/auth_header.dart`) — header ikon + judul + deskripsi untuk layar Lupa Password, Masukkan Kode, dan Password Baru.
    * **`showAppSnackBar()`** (`widgets/app_snackbar.dart`) — SnackBar seragam (merah untuk error, hijau untuk sukses) di semua layar.
+   * **`errorText()`** (`utils/error_text.dart`) — pesan error ramah tanpa awalan "Exception: "; dipakai UI dan `ProfileRepository`.
+   * **Form rutinitas** — `habitInputDecoration()`, `HabitFieldLabel`, `HabitSheetHeader` (`widgets/habit_form_parts.dart`) dipakai form Tambah & Edit; tombol simpan form Tambah/Edit/Refleksi memakai `PrimaryButton`; sheet dibuka hanya lewat `AddHabitBottomSheet.show` / `EditHabitBottomSheet.show` (`showHabitFormSheet`, `widgets/habit_sheet.dart`).
+   * **`AppColors`** (`theme/app_colors.dart`) — palet warna satu sumber; tidak ada lagi `Color(0xFF1E293B)` atau konstanta `_navy`/`_lime` di layar.
+   * Dijaga otomatis oleh `test/refactor_guard_test.dart` (P9).
 9. **Log Aplikasi (Tracing saat Aplikasi Berjalan):** `AppLogger` (`services/app_logger.dart`) disiapkan paling awal di `main()` dan mendengarkan `Logger.root` dari package `logging`, sehingga log aplikasi (`rutinku.<area>`, mis. `rutinku.auth`, `rutinku.habit`, `rutinku.sync`, `rutinku.notifikasi`) dan log internal Supabase (`supabase.*`) tercatat di satu tempat.
    * Setiap baris (`waktu LEVEL [sumber] pesan`, diikuti error & maksimal 15 baris *stack trace*) dicetak ke logcat dan ditulis ke `rutinku_log.txt` di folder dokumen aplikasi; file dirotasi ke `rutinku_log.txt.1` saat melewati ±512 KB.
    * `installErrorHandlers()` memasang `FlutterError.onError` dan `PlatformDispatcher.instance.onError` sehingga error yang tidak tertangkap ikut tercatat (level SEVERE/SHOUT) tanpa menutup aplikasi. `logStartup()` mencatat versi (`package_info_plus`), mode build, dan versi OS di awal setiap sesi.
@@ -224,8 +228,12 @@ rutinku_flutter/
 │   │   ├── auth_service.dart             # Pembungkus Supabase Auth (login, register, resetPassword, verifyRecoveryCode, updatePassword, pesan error)
 │   │   └── notification_service.dart     # Singleton flutter_local_notifications & konfigurasi timezone
 │   │
+│   ├── theme/
+│   │   └── app_colors.dart               # AppColors: palet warna satu sumber (navy, lime, background, slate100–700)
+│   │
 │   ├── utils/                            # Utilitas pembantu (perangkat keras & aturan input)
 │   │   ├── camera_helper.dart            # Pengambilan & penyimpanan foto permanen (image_picker & path_provider)
+│   │   ├── error_text.dart               # errorText(): pesan error ramah (tanpa "Exception: "), dipakai UI & repository
 │   │   └── validators.dart               # Aturan input terpusat (nama, telepon, target, email, password, konfirmasi, kode OTP)
 │   │
 │   ├── screens/                          # Halaman antarmuka utama (Presentation Layer)
@@ -250,23 +258,26 @@ rutinku_flutter/
 │       ├── reflection_bottom_sheet.dart  # Bottom sheet refleksi mood & mode istirahat
 │       ├── habit_card.dart               # Kartu item kebiasaan harian (check-in / progres [+] untuk target > 1)
 │       ├── habit_target_fields.dart      # Input Target harian & Satuan (dipakai form tambah & edit)
+│       ├── habit_form_parts.dart         # habitInputDecoration, HabitFieldLabel, HabitSheetHeader (form tambah & edit)
+│       ├── habit_sheet.dart              # showHabitFormSheet(): satu-satunya cara membuka sheet Tambah/Edit
 │       ├── schedule_days_field.dart      # Pilihan jadwal hari Sen–Min + preset (dipakai form tambah & edit)
 │       ├── app_snackbar.dart             # Helper SnackBar seragam (error merah / sukses hijau)
 │       ├── auth_header.dart              # Header bersama layar autentikasi (ikon, judul, deskripsi)
 │       ├── auth_input_decoration.dart    # Gaya input bersama semua layar autentikasi
 │       ├── profile_form.dart             # Form profil: input, validasi, loading simpan (memanggil ProfileNotifier.save)
-│       └── primary_button.dart           # Tombol aksi utama + status loading (dipakai 5 layar autentikasi)
+│       └── primary_button.dart           # Tombol aksi utama + status loading (layar autentikasi, Profil, form Tambah/Edit/Refleksi)
 │
 ├── android/app/src/main/AndroidManifest.xml  # intent-filter deep link io.supabase.rutinku://login-callback/ (link verifikasi)
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (352 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (362 Unit & Widget Test)
 │   ├── app_logger_test.dart              # Unit test AppLogger (format, file, rotasi, stack trace, log Supabase, sensor level & email)
 │   ├── log_viewer_screen_test.dart       # Widget test Log Aplikasi (tampil, salin, muat ulang, hapus dengan konfirmasi)
 │   ├── analytics_service_test.dart       # Unit test AnalyticsService (data mock, tanggal acuan tetap, hitungan matematis)
 │   ├── analytics_screen_test.dart        # Widget test layar Analitik (empty state, kartu, grafik, warna selisih)
 │   ├── auth_service_test.dart            # Unit test AuthService (resetPassword, verifyRecoveryCode, updatePassword, pesan error) dengan mock GoTrueClient
 │   ├── auth_screens_test.dart            # Widget test Lupa Password→Masukkan Kode→Password Baru, dialog verifikasi, & listener error auth
+│   ├── refactor_guard_test.dart          # P9: penjaga anti-duplikasi & pemisahan tanggung jawab (membaca kode di lib/)
 │   ├── ux_review_test.dart               # P8: layout adaptif, keyboard-safe, aksesibilitas (tap target 48dp, label), feedback aksi, sapaan Dashboard
 │   ├── advanced_features_test.dart       # P7: kamera (tersimpan/batal/izin ditolak/gagal) & status izin notifikasi
 │   ├── api_sync_test.dart                # Unit test Cloud Sync & validasi model (MockSyncRepository / mocktail)
