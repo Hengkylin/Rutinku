@@ -148,19 +148,28 @@ class ReminderScreen extends ConsumerWidget {
           icon: const Icon(Icons.notifications_outlined),
           label: const Text('Periksa izin notifikasi'),
           onPressed: () async {
-            await (notificationService ?? NotificationService())
+            final granted = await (notificationService ?? NotificationService())
                 .requestPermission();
             if (!context.mounted) return;
             showAppSnackBar(
               context,
-              'Izin notifikasi sudah diperiksa. Jika notifikasi belum muncul, '
-              'aktifkan di Pengaturan HP → Aplikasi → RutinKu → Notifikasi.',
+              permissionMessage(granted),
+              isError: granted == false,
             );
           },
         ),
       ],
     );
   }
+
+  /// Pesan hasil pemeriksaan izin notifikasi.
+  static String permissionMessage(bool? granted) => switch (granted) {
+        true => 'Izin notifikasi aktif. Pengingat akan muncul sesuai jadwal.',
+        false => 'Izin notifikasi ditolak, pengingat tidak akan muncul. '
+            'Aktifkan di Pengaturan HP → Aplikasi → RutinKu → Notifikasi.',
+        null => 'Izin notifikasi sudah diperiksa. Jika notifikasi belum muncul, '
+            'aktifkan di Pengaturan HP → Aplikasi → RutinKu → Notifikasi.',
+      };
 
   Widget _sectionTitle(String text) => Padding(
         padding: const EdgeInsets.only(bottom: 8),

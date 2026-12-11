@@ -6,6 +6,7 @@ import '../notifiers/auto_sync_notifier.dart';
 import '../notifiers/habit_notifier.dart';
 import '../notifiers/today_notifier.dart';
 import '../widgets/add_habit_bottom_sheet.dart';
+import '../widgets/app_snackbar.dart';
 import '../widgets/edit_habit_bottom_sheet.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/reflection_bottom_sheet.dart';
@@ -645,31 +646,36 @@ class DashboardScreen extends ConsumerWidget {
     WidgetRef ref,
     HabitModel habit,
   ) async {
-    try {
-      final imagePath = await CameraHelper.takePicture();
-      if (imagePath != null && context.mounted) {
+    final result = await CameraHelper.capture();
+    if (!context.mounted) return;
+
+    var status = result.status;
+    if (status == CaptureStatus.saved) {
+      try {
         await ref
             .read(habitNotifierProvider.notifier)
-            .saveMomentImage(habit.id, imagePath, ref.read(todayProvider));
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Momen untuk "${habit.title}" berhasil diabadikan! 📸'),
-              backgroundColor: const Color(0xFF10B981),
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
+            .saveMomentImage(habit.id, result.path!, ref.read(todayProvider));
+      } catch (_) {
+        status = CaptureStatus.failed; // detail sudah dicatat HabitNotifier
       }
-    } catch (e) {
-      if (context.mounted) {
+    }
+    if (!context.mounted) return;
+
+    final message = CameraHelper.messageFor(status, habit.title);
+    switch (status) {
+      case CaptureStatus.saved:
+        showAppSnackBar(context, message);
+      case CaptureStatus.cancelled:
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Gagal mengambil foto momen: $e'),
-            backgroundColor: Colors.red,
+            key: const Key('camera_cancelled_snackbar'),
+            content: Text(message),
+            duration: const Duration(seconds: 2),
           ),
         );
-      }
+      case CaptureStatus.permissionDenied:
+      case CaptureStatus.failed:
+        showAppSnackBar(context, message, isError: true);
     }
   }
 }

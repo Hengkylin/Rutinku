@@ -83,7 +83,9 @@ class NotificationService {
   /// Setiap permintaan izin dibungkus try-catch terpisah sehingga penolakan
   /// atau error pada satu izin tidak menghambat izin lain maupun alur utama
   /// aplikasi (tidak pernah melempar exception ke pemanggil).
-  Future<void> requestPermission() async {
+  /// Mengembalikan status izin notifikasi setelah diminta: `true` aktif,
+  /// `false` ditolak, `null` tidak diketahui (mis. bukan Android / tes).
+  Future<bool?> requestPermission() async {
     // 1. Izin notifikasi Android 13+ (POST_NOTIFICATIONS)
     try {
       final androidImplementation = _notificationsPlugin
@@ -119,6 +121,24 @@ class NotificationService {
     } catch (e) {
       // Mengabaikan error pada environment non-iOS/test
       _log.fine('Izin notifikasi iOS dilewati', e);
+    }
+
+    // 4. Status akhir izin notifikasi Android, agar UI bisa memberi tahu
+    //    pengguna jika pengingat tidak akan muncul.
+    try {
+      final enabled = await _notificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.areNotificationsEnabled();
+      _log.info('Izin notifikasi: ${switch (enabled) {
+        true => 'aktif',
+        false => 'ditolak',
+        null => 'tidak diketahui',
+      }}');
+      return enabled;
+    } catch (e) {
+      _log.fine('Status izin notifikasi tidak dapat dibaca', e);
+      return null;
     }
   }
 
