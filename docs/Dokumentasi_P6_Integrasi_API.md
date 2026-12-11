@@ -72,10 +72,14 @@ Fungsi pemetaan respons API dipisah menjadi `SyncRepository.habitsStringFromRow(
 | `flutter analyze` | `No issues found!` |
 | `flutter test` | `00:19 +329: All tests passed!` (termasuk 7 tes `api_sync_test.dart` dan 10 tes `sync_repository_test.dart`) |
 
+## Temuan saat review
+
+Di Supabase Table Editor, kolom `updated_at` tabel `user_data` untuk akun utama masih bertanggal 27 Oktober 2026 walau log aplikasi mencatat backup berhasil berkali-kali pada 11 Desember: kolom itu hanya terisi saat baris dibuat, tidak diperbarui oleh `upsert`. Perbaikan: migration `user_data_set_updated_at` menambah trigger yang mengisi `updated_at = now()` setiap baris diubah, sehingga waktu backup terakhir terlihat di tabel. Kode aplikasi tidak berubah.
+
 ## Demo
 
 1. Login → tab Tugas → ikon cloud → layar **Cloud Sync** (Loading → Success, daftar dari Supabase).
-2. Tambah rutinitas → **Backup Data Lokal ke Cloud** → cek Supabase Table Editor, tabel `user_data` berubah.
+2. Tambah rutinitas → **Backup Data Lokal ke Cloud** → cek Supabase Table Editor, tabel `user_data` berubah dan `updated_at` menunjukkan waktu backup barusan.
 3. Mode pesawat → **Tarik Ulang Data** → Error + **Coba Lagi** → matikan mode pesawat → **Coba Lagi** → Success.
 4. Akun baru tanpa backup → Empty "Data di cloud masih kosong".
 

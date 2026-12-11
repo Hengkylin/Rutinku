@@ -136,6 +136,7 @@ Cache profil per akun: `rutinku_profile_name__<userId>` dan `rutinku_profile_pho
 Menggunakan strategi **Cloud Save JSONB** per pengguna (RLS aktif, kebijakan `auth.uid() = user_id`):
 * `user_id` (`UUID`, Primary Key / Unique, berelasi dengan pengguna pada **Supabase Auth**).
 * `sync_data` (`JSONB`) — Menyimpan objek `{ "habits": "<localJsonString>" }` yang disinkronkan melalui `upsert(..., onConflict: 'user_id')`.
+* `updated_at` (`timestamptz`) — waktu backup terakhir; diperbarui otomatis oleh trigger `user_data_set_updated_at` setiap baris diubah (migration Desember 2026).
 
 ### C. Database Cloud (Supabase PostgreSQL — Tabel `users`)
 Dipakai oleh fitur Profil:
