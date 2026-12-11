@@ -1,39 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../repositories/profile_repository.dart';
+import '../notifiers/profile_notifier.dart';
 import '../utils/validators.dart';
 import 'app_snackbar.dart';
+import 'primary_button.dart';
 
-/// Form Profil: hanya mengurus input dan status UI.
-/// Aturan input didelegasikan ke [Validators], request ke [ProfileRepository].
-class ProfileForm extends StatefulWidget {
+/// Form Profil: hanya mengurus input dan status UI (validasi & loading
+/// simpan). Aturan input ada di [Validators]; penyimpanan lewat
+/// `ProfileNotifier.save` → `ProfileRepository`.
+class ProfileForm extends ConsumerStatefulWidget {
   const ProfileForm({
     super.key,
     this.initialName,
     this.initialPhone,
     this.onSaveSuccess,
-    this.repository,
   });
 
   final String? initialName;
   final String? initialPhone;
   final VoidCallback? onSaveSuccess;
-  final ProfileRepository? repository;
 
   @override
-  State<ProfileForm> createState() => _ProfileFormState();
+  ConsumerState<ProfileForm> createState() => _ProfileFormState();
 }
 
-class _ProfileFormState extends State<ProfileForm> {
+class _ProfileFormState extends ConsumerState<ProfileForm> {
   static const _navy = Color(0xFF1E293B);
 
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
-  late final ProfileRepository _repository =
-      widget.repository ?? ProfileRepository();
 
-  bool _isLoading = false;
+  /// Loading saat submit: tombol nonaktif agar tidak terjadi double tap.
+  bool _isSaving = false;
 
   // ---------------------------------------------------------------------------
   // Lifecycle
@@ -77,39 +77,34 @@ class _ProfileFormState extends State<ProfileForm> {
   }
 
   // ---------------------------------------------------------------------------
-  // Status UI & aksi
+  // Aksi
   // ---------------------------------------------------------------------------
 
-  void _setLoading(bool value) {
-    if (mounted) setState(() => _isLoading = value);
+  void _setSaving(bool value) {
+    if (mounted) setState(() => _isSaving = value);
   }
-
-  bool _validateForm() => _formKey.currentState?.validate() ?? false;
 
   Future<void> _handleSubmit() async {
-    if (!_validateForm()) return;
+    if (_isSaving) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    _setLoading(true);
+    _setSaving(true);
     try {
-      await _repository.updateProfile(
-        Validators.normalize(_nameController.text),
-        Validators.normalizeOptional(_phoneController.text),
-      );
-      _setLoading(false);
+      await ref.read(profileNotifierProvider.notifier).save(
+            Validators.normalize(_nameController.text),
+            Validators.normalizeOptional(_phoneController.text),
+          );
+      _setSaving(false);
       if (mounted) widget.onSaveSuccess?.call();
     } catch (e) {
-      _setLoading(false);
-      _showError(e);
+      _setSaving(false);
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      );
     }
-  }
-
-  void _showError(Object error) {
-    if (!mounted) return;
-    showAppSnackBar(
-      context,
-      error.toString().replaceFirst('Exception: ', ''),
-      isError: true,
-    );
   }
 
   // ---------------------------------------------------------------------------
@@ -123,39 +118,36 @@ class _ProfileFormState extends State<ProfileForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildNameField(),
+          _buildTextField(
+            fieldKey: const Key('profile_name_field'),
+            controller: _nameController,
+            label: 'Nama Lengkap',
+            hint: 'Masukkan minimal ${Validators.minNameLength} karakter',
+            icon: Icons.person_outline_rounded,
+            validator: Validators.validateName,
+            textInputAction: TextInputAction.next,
+          ),
           const SizedBox(height: 16),
-          _buildPhoneField(),
+          _buildTextField(
+            fieldKey: const Key('profile_phone_field'),
+            controller: _phoneController,
+            label: 'Nomor Telepon (Opsional)',
+            hint: 'Contoh: 081234567890',
+            icon: Icons.phone_outlined,
+            validator: Validators.validatePhone,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _handleSubmit(),
+          ),
           const SizedBox(height: 24),
-          _buildSaveButton(),
+          PrimaryButton(
+            key: const Key('profile_save_button'),
+            text: 'Simpan',
+            isLoading: _isSaving,
+            onPressed: _handleSubmit,
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _buildNameField() {
-    return _buildTextField(
-      fieldKey: const Key('profile_name_field'),
-      controller: _nameController,
-      label: 'Nama Lengkap',
-      hint: 'Masukkan minimal ${Validators.minNameLength} karakter',
-      icon: Icons.person_outline_rounded,
-      validator: Validators.validateName,
-      textInputAction: TextInputAction.next,
-    );
-  }
-
-  Widget _buildPhoneField() {
-    return _buildTextField(
-      fieldKey: const Key('profile_phone_field'),
-      controller: _phoneController,
-      label: 'Nomor Telepon (Opsional)',
-      hint: 'Contoh: 081234567890',
-      icon: Icons.phone_outlined,
-      validator: Validators.validatePhone,
-      keyboardType: TextInputType.phone,
-      textInputAction: TextInputAction.done,
-      onFieldSubmitted: (_) => _handleSubmit(),
     );
   }
 
@@ -172,72 +164,31 @@ class _ProfileFormState extends State<ProfileForm> {
     TextInputAction? textInputAction,
     ValueChanged<String>? onFieldSubmitted,
   }) {
-    return TextFormField(
-      key: fieldKey,
-      controller: controller,
-      enabled: !_isLoading,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      onFieldSubmitted: onFieldSubmitted,
-      decoration: _fieldDecoration(label: label, hint: hint, icon: icon),
-      validator: validator,
-    );
-  }
-
-  InputDecoration _fieldDecoration({
-    required String label,
-    required String hint,
-    required IconData icon,
-  }) {
     OutlineInputBorder border(BorderSide side) => OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: side,
         );
 
-    return InputDecoration(
-      labelText: label,
-      hintText: hint,
-      prefixIcon: Icon(icon, color: const Color(0xFF64748B)),
-      filled: true,
-      fillColor: const Color(0xFFF1F5F9),
-      border: border(BorderSide.none),
-      focusedBorder: border(const BorderSide(color: _navy, width: 1.6)),
-      errorBorder: border(BorderSide(color: Colors.red.shade400)),
-      focusedErrorBorder:
-          border(BorderSide(color: Colors.red.shade600, width: 1.6)),
-    );
-  }
-
-  Widget _buildSaveButton() {
-    return ElevatedButton(
-      key: const Key('profile_save_button'),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        elevation: 0,
+    return TextFormField(
+      key: fieldKey,
+      controller: controller,
+      enabled: !_isSaving,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onFieldSubmitted,
+      validator: validator,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        prefixIcon: Icon(icon, color: const Color(0xFF64748B)),
+        filled: true,
+        fillColor: const Color(0xFFF1F5F9),
+        border: border(BorderSide.none),
+        focusedBorder: border(const BorderSide(color: _navy, width: 1.6)),
+        errorBorder: border(BorderSide(color: Colors.red.shade400)),
+        focusedErrorBorder:
+            border(BorderSide(color: Colors.red.shade600, width: 1.6)),
       ),
-      onPressed: _isLoading ? null : _handleSubmit,
-      child: _isLoading ? _buildLoadingIndicator() : _buildSaveLabel(),
-    );
-  }
-
-  Widget _buildLoadingIndicator() {
-    return const SizedBox(
-      width: 20,
-      height: 20,
-      child: CircularProgressIndicator(
-        strokeWidth: 2.4,
-        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-      ),
-    );
-  }
-
-  Widget _buildSaveLabel() {
-    return const Text(
-      'Simpan',
-      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
     );
   }
 }

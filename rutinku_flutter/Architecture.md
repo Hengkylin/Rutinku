@@ -20,7 +20,7 @@ Membantu pengguna (pelajar, mahasiswa, pekerja) membangun kebiasaan baru secara 
 
 ## 3. Aturan Kode
 * **Bahasa:** teks UI, pesan error, komentar kode, dokumentasi, dan pesan commit memakai **Bahasa Indonesia**. Commit mengikuti *Conventional Commits* (mis. `fix(sync): ...`).
-* **Lapisan tetap:** `screens/` & `widgets/` (UI) → `notifiers/` (state Riverpod) → `repositories/` (akses data) → `services/` (Supabase Auth, notifikasi, analitik, log). Layar tidak memanggil `Supabase.instance.client` secara langsung; autentikasi selalu lewat `AuthService`.
+* **Lapisan tetap:** `screens/` & `widgets/` (UI) → `notifiers/` (state Riverpod) → `repositories/` (akses data) → `services/` (Supabase Auth, notifikasi, analitik, log). Layar tidak memanggil `Supabase.instance.client` secara langsung; autentikasi selalu lewat `AuthService`. Semua fitur yang punya state (kebiasaan, sinkron, profil) memakai Riverpod.
 * **Satu sumber logika:** perubahan record (`toggleCheckIn`, `incrementProgress`, `decrementProgress`) ditulis sekali di `HabitModel` dan dipakai bersama oleh notifier (*optimistic UI*) dan repository (penyimpanan). Aturan input hanya ada di `Validators`; statistik hanya di `AnalyticsService`.
 * **Tanggal "hari ini"** diambil dari `todayProvider`/`clockProvider`, bukan `DateTime.now()` di widget, agar tampilan berganti hari otomatis dan tes bisa memakai tanggal tetap.
 * **Error & log:** setiap `catch` yang mengubah error menjadi pesan pengguna mencatat error aslinya lebih dulu (`AppLogger`). Password, kode OTP, dan token tidak pernah dicatat; email disamarkan.
@@ -40,6 +40,7 @@ flowchart LR
     HN[HabitNotifier]
     AS[AutoSyncNotifier]
     SN[SyncNotifier]
+    PN[ProfileNotifier]
   end
   subgraph Data["Akses data & layanan"]
     HR[HabitRepository]
@@ -55,7 +56,7 @@ flowchart LR
   end
   subgraph SB["Supabase"]
     AUTH[Supabase Auth]
-    DB[(PostgreSQL: user_data)]
+    DB[(PostgreSQL: user_data & users)]
   end
   D --> HN --> HR --> SP
   HR --> NS --> AL
@@ -65,7 +66,7 @@ flowchart LR
   SR --> SP
   A --> AU --> AUTH
   AUTH -. sesi login .-> KS
-  D --> PR --> SP
+  D --> PN --> PR --> DB
 ```
 
 ## 5. Alur Sistem (*System Flow*)
@@ -83,10 +84,11 @@ flowchart LR
 5. **Notifikasi Lokal & Visual Habit Journal:**
    * `NotificationService` menjadwalkan pengingat pada sistem operasi Android berdasarkan jam `reminderTime` tanpa bergantung pada *server push* eksternal: satu alarm harian untuk rutinitas setiap hari, atau satu alarm mingguan per hari terjadwal; hari yang sudah selesai tidak diingatkan lagi. Ikon lonceng di Dashboard membuka `ReminderScreen` (daftar jadwal & status hari ini).
    * `CameraHelper` menangkap foto melalui kamera perangkat dan menyimpannya secara permanen di direktori dokumen aplikasi, lalu menautkan path file ke `HabitRecord.momentImagePath`.
-6. **Profil Pengguna:** `ProfileScreen` (tab keempat **Milikku** di `MainScreen` / `/profile`) memuat nilai awal dari cache lokal lalu menampilkan `ProfileForm`. Fitur ini tidak memakai Riverpod; repository dikirim lewat konstruktor agar mudah diganti saat pengujian. Tanggung jawab dipisah menjadi tiga bagian:
-   * **`ProfileForm`** — hanya mengurus input dan status UI (validasi field, *loading*, SnackBar error via `showAppSnackBar`).
-   * **`Validators`** — aturan input murni (lihat poin 8): nama wajib minimal 3 karakter, telepon opsional berupa angka minimal 10 digit.
-   * **`ProfileRepository`** — hanya request API: `UPDATE` kolom `name` & `phone` pada tabel Supabase `users` untuk pengguna yang sedang login, lalu menyimpan cache lokal. Jika tabel `users` belum tersedia (kode `42P01` / `PGRST205`), request disimulasikan dengan `Future.delayed`. Error Auth/Postgrest diubah menjadi pesan `Exception` yang siap ditampilkan.
+6. **Profil Pengguna (Riverpod):** `ProfileScreen` (tab keempat **Milikku** / `/profile`) hanya menampilkan state `profileNotifierProvider`:
+   * **`ProfileNotifier`** (`notifiers/profile_notifier.dart`, `AsyncNotifier` *autoDispose*) — `build()` memanggil `ProfileRepository.fetchProfile()`; `retry()` untuk tombol **Coba Lagi**; `save(name, phone)` memanggil `updateProfile` lalu memperbarui state. *Retry* otomatis Riverpod dimatikan; karena *autoDispose*, profil dimuat ulang setiap halaman dibuka sehingga selalu milik akun yang login.
+   * **`ProfileScreen`** — *loading* (`profile_loading`), *error* + **Coba Lagi** (`profile_error_state`), *empty state* "Profil belum diisi" (`profile_empty_state`), lalu `ProfileForm` berisi data.
+   * **`ProfileForm`** — hanya input, validasi (`Validators`), dan *loading* simpan (`PrimaryButton` nonaktif, tidak bisa *double tap*); SnackBar sukses/error.
+   * **`ProfileRepository`** — hanya request ke tabel Supabase `users` (`select` & `update` milik pengguna yang login) dan cache lokal per akun; jika tabel belum ada (kode `42P01`/`PGRST205`) memakai cache.
 7. **Habit Analytics (*Exploratory Data Analysis*):** `AnalyticsScreen` (tab ketiga **Analitik** di `MainScreen`) membaca daftar kebiasaan dari `habitNotifierProvider`, lalu menyerahkan seluruh perhitungan statistik ke **`AnalyticsService`** (`services/analytics_service.dart`). Layar hanya menampilkan hasil; tidak ada rumus statistik di widget.
    * **`AnalyticsService(habits, now: ...)`** — kelas Dart murni (tanpa UI, Riverpod, maupun penyimpanan). Tanggal acuan `now` dapat diinjeksi (default: hari ini) sehingga hasil uji tidak bergantung pada tanggal dijalankan. Definisi "selesai" selalu memakai `HabitModel.isCompletedOn()`, jadi habit progresif ikut dihitung dengan benar.
    * `getMostConsistentHabit()` — habit dengan persentase hari selesai tertinggi dalam 30 hari terakhir; jika seri, dipilih *streak* tertinggi (`HabitModel.streakCountOn(now)`).
@@ -128,7 +130,7 @@ Key utama: `rutinku_habits` (berisi string JSON array dari daftar `HabitModel`).
   * `note` (`String?`) — Catatan jurnal singkat pengguna.
   * `momentImagePath` (`String?`) — Path lokal foto hasil fitur *"Abadikan Momen"*.
 
-Cache profil: `rutinku_profile_name` dan `rutinku_profile_phone` (dihapus jika telepon dikosongkan).
+Cache profil per akun: `rutinku_profile_name__<userId>` dan `rutinku_profile_phone__<userId>` (dipakai jika tabel `users` belum tersedia).
 
 ### B. Database Cloud (Supabase PostgreSQL — Tabel `user_data`)
 Menggunakan strategi **Cloud Save JSONB** per pengguna (RLS aktif, kebijakan `auth.uid() = user_id`):
@@ -182,6 +184,7 @@ Keamanan & pembuatan baris (migration `create_users_profile_table`, Desember 202
 | Pratinjau data cloud | `SyncRepository.fetchHabitsFromCloud` | `from('user_data').select().eq('user_id', id).maybeSingle()` |
 | Backup | `SyncRepository.backupHabitsToCloud` | `from('user_data').upsert({...}, onConflict: 'user_id')` |
 | Restore | `SyncRepository.restoreHabitsFromCloud` | `select` seperti pratinjau, lalu menimpa `rutinku_habits` di HP |
+| Muat profil | `ProfileRepository.fetchProfile` | `from('users').select('name, phone').eq('id', id).maybeSingle()` |
 | Ubah profil | `ProfileRepository.updateProfile` | `from('users').update({name, phone}).eq('id', id)` |
 
 ## 9. Struktur Direktori Proyek
@@ -203,12 +206,13 @@ rutinku_flutter/
 │   │
 │   ├── repositories/                     # Lapisan akses data (Lokal & Cloud)
 │   │   ├── habit_repository.dart         # Operasi CRUD lokal di SharedPreferences & pemicu jadwal pengingat
-│   │   ├── profile_repository.dart       # Request UPDATE profil ke tabel Supabase `users` & cache lokal
+│   │   ├── profile_repository.dart       # Muat & ubah profil di tabel Supabase `users` + cache lokal per akun
 │   │   └── sync_repository.dart          # Operasi Fetch, Backup (upsert), & Restore JSONB ke Supabase
 │   │
 │   ├── notifiers/                        # Logika bisnis & State Management (Riverpod)
 │   │   ├── habit_notifier.dart           # AsyncNotifier kebiasaan (Optimistic UI, check-in, foto momen)
 │   │   ├── today_notifier.dart           # todayProvider: tanggal aktif, berganti otomatis saat 00:00 & resume
+│   │   ├── profile_notifier.dart         # ProfileNotifier (AsyncNotifier autoDispose): muat, retry, simpan profil
 │   │   ├── sync_notifier.dart            # Notifier sinkronisasi cloud (Loading, Empty, Data, Error, Retry)
 │   │   └── auto_sync_notifier.dart       # Sinkron otomatis (debounce, restore awal, conflict, retry)
 │   │
@@ -235,7 +239,7 @@ rutinku_flutter/
 │   │   ├── main_screen.dart              # Kerangka navigasi bawah (Tugas, Kalender, Analitik, Milikku)
 │   │   ├── dashboard_screen.dart         # Halaman utama daftar kebiasaan, metrik harian, & Abadikan Momen
 │   │   ├── calendar_screen.dart          # Halaman kalender riwayat check-in & galeri momen harian
-│   │   ├── profile_screen.dart           # Halaman Profil (email akun & wadah ProfileForm)
+│   │   ├── profile_screen.dart           # Halaman Profil: tampilkan state ProfileNotifier (loading, error+retry, kosong, form)
 │   │   ├── sync_screen.dart              # Halaman Cloud Sync (status akun, Backup, Restore, & Logout)
 │   │   └── template_screen.dart          # Halaman katalog templat kebiasaan siap pakai
 │   │
@@ -249,13 +253,13 @@ rutinku_flutter/
 │       ├── app_snackbar.dart             # Helper SnackBar seragam (error merah / sukses hijau)
 │       ├── auth_header.dart              # Header bersama layar autentikasi (ikon, judul, deskripsi)
 │       ├── auth_input_decoration.dart    # Gaya input bersama semua layar autentikasi
-│       ├── profile_form.dart             # Form profil: input & status UI (loading, error)
+│       ├── profile_form.dart             # Form profil: input, validasi, loading simpan (memanggil ProfileNotifier.save)
 │       └── primary_button.dart           # Tombol aksi utama + status loading (dipakai 5 layar autentikasi)
 │
 ├── android/app/src/main/AndroidManifest.xml  # intent-filter deep link io.supabase.rutinku://login-callback/ (link verifikasi)
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (301 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (315 Unit & Widget Test)
 │   ├── app_logger_test.dart              # Unit test AppLogger (format, file, rotasi, stack trace, log Supabase, sensor level & email)
 │   ├── log_viewer_screen_test.dart       # Widget test Log Aplikasi (tampil, salin, muat ulang, hapus dengan konfirmasi)
 │   ├── analytics_service_test.dart       # Unit test AnalyticsService (data mock, tanggal acuan tetap, hitungan matematis)
@@ -282,6 +286,7 @@ rutinku_flutter/
 │   ├── today_notifier_test.dart          # Unit & widget test todayProvider (pergantian hari 00:00 & resume, streak putus) (issue #4)
 │   ├── validators_test.dart              # Unit test aturan input terpusat (nama, telepon, target, email, password)
 │   ├── profile_form_test.dart            # Widget test ProfileForm (validasi, loading, sukses, error) dengan FakeProfileRepository
+│   ├── state_management_test.dart        # P4: enam kondisi UI fitur Kebiasaan & Profil (loading, data, kosong, error+retry, validasi, submit)
 │   ├── progressive_habit_test.dart       # Unit test Progressive Habit (model, repository, notifier, toggle)
 │   ├── progressive_habit_ui_test.dart    # Widget test HabitCard [+] & form Target/Satuan
 │   └── widget_test.dart                  # Widget test Dashboard loading, empty state, & validasi form

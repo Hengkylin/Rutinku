@@ -2,10 +2,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/app_logger.dart';
+import '../services/auth_service.dart';
+
+/// Data profil satu akun (nama wajib, telepon opsional).
+class ProfileData {
+  const ProfileData({this.name, this.phone});
+
+  final String? name;
+  final String? phone;
+
+  /// Profil dianggap kosong jika nama belum diisi (empty state di UI).
+  bool get isEmpty => (name ?? '').trim().isEmpty;
+}
 
 /// Layer Data profil pengguna: hanya bertanggung jawab atas request ke
-/// Supabase (tabel `users`) dan cache lokal. Validasi & normalisasi input
-/// dilakukan di layer UI menggunakan `Validators` sebelum repository dipanggil.
+/// Supabase (tabel `users`) dan cache lokal per akun. Validasi & normalisasi
+/// input dilakukan di layer UI dengan `Validators`; state layar dikelola
+/// `ProfileNotifier` (Riverpod).
 class ProfileRepository {
   static const String tableName = 'users';
   static const String _prefNameKey = 'rutinku_profile_name';
@@ -15,6 +28,9 @@ class ProfileRepository {
   static const Set<String> _missingTableCodes = {'42P01', 'PGRST205'};
   static const Duration _simulatedDelay = Duration(milliseconds: 500);
 
+  static const String loadErrorMessage =
+      'Gagal memuat profil. Periksa koneksi internet, lalu coba lagi.';
+
   static final _log = AppLogger.get('profil');
 
   ProfileRepository({this._client});
@@ -23,31 +39,47 @@ class ProfileRepository {
 
   SupabaseClient get _supabase => _client ?? Supabase.instance.client;
 
+  /// Mengambil profil akun yang sedang login dari tabel `users`.
+  /// Jika tabel belum tersedia, memakai cache lokal milik akun ini.
+  /// Melempar [Exception] berpesan jelas jika gagal (mis. offline).
+  Future<ProfileData> fetchProfile() async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null) {
+      throw Exception('Sesi login tidak ditemukan. Silakan login kembali.');
+    }
+    try {
+      final row = await _supabase
+          .from(tableName)
+          .select('name, phone')
+          .eq('id', userId)
+          .maybeSingle();
+      final profile = ProfileData(
+        name: row?['name'] as String?,
+        phone: row?['phone'] as String?,
+      );
+      await _cacheProfile(userId, profile.name, profile.phone);
+      return profile;
+    } on PostgrestException catch (e, s) {
+      if (_isMissingTable(e)) return _cachedProfile(userId);
+      _log.warning('Gagal memuat profil', e, s);
+      throw Exception(loadErrorMessage);
+    } catch (e, s) {
+      _log.warning('Gagal memuat profil', e, s);
+      throw Exception(loadErrorMessage);
+    }
+  }
+
   /// Memperbarui profil pengguna (`name` & `phone` opsional) di Supabase
   /// lalu menyimpannya ke cache lokal. Melempar [Exception] yang jelas jika gagal.
   Future<void> updateProfile(String name, String? phone) async {
     try {
       final userId = _requireUserId();
       await _sendUpdateRequest(userId, name, phone);
-      await _cacheProfile(name, phone);
+      await _cacheProfile(userId, name, phone);
       _log.info('Profil diperbarui');
     } catch (e, s) {
       _log.warning('Gagal memperbarui profil', e, s);
-      throw _toProfileException(e);
-    }
-  }
-
-  /// Mengambil data profil yang tersimpan secara lokal sebagai nilai awal form.
-  Future<({String? name, String? phone})> getSavedProfile() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return (
-        name: prefs.getString(_prefNameKey),
-        phone: prefs.getString(_prefPhoneKey),
-      );
-    } catch (e) {
-      _log.warning('Gagal membaca cache profil', e);
-      return (name: null, phone: null);
+      throw Exception(saveErrorMessage(e));
     }
   }
 
@@ -83,27 +115,47 @@ class ProfileRepository {
   bool _isMissingTable(PostgrestException e) =>
       _missingTableCodes.contains(e.code);
 
-  /// Menyimpan profil terbaru ke `SharedPreferences` sebagai cache lokal.
-  Future<void> _cacheProfile(String name, String? phone) async {
+  /// Kunci cache per akun, agar profil satu akun tidak tampil di akun lain.
+  static String _key(String base, String userId) => '${base}__$userId';
+
+  Future<ProfileData> _cachedProfile(String userId) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefNameKey, name);
-    if (phone == null) {
-      await prefs.remove(_prefPhoneKey);
+    return ProfileData(
+      name: prefs.getString(_key(_prefNameKey, userId)),
+      phone: prefs.getString(_key(_prefPhoneKey, userId)),
+    );
+  }
+
+  /// Menyimpan profil terbaru ke `SharedPreferences` sebagai cache lokal.
+  Future<void> _cacheProfile(String userId, String? name, String? phone) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (name == null) {
+      await prefs.remove(_key(_prefNameKey, userId));
     } else {
-      await prefs.setString(_prefPhoneKey, phone);
+      await prefs.setString(_key(_prefNameKey, userId), name);
+    }
+    if (phone == null) {
+      await prefs.remove(_key(_prefPhoneKey, userId));
+    } else {
+      await prefs.setString(_key(_prefPhoneKey, userId), phone);
     }
   }
 
-  /// Mengubah error mentah (Auth/Postgrest/lainnya) menjadi [Exception]
-  /// dengan pesan yang bisa langsung ditampilkan ke pengguna.
-  Exception _toProfileException(Object error) {
+  /// Pesan untuk pengguna saat menyimpan profil gagal. Error jaringan
+  /// (mis. "ClientException with SocketException: Failed host lookup") tidak
+  /// ditampilkan mentah; detail aslinya tetap tercatat di log.
+  static String saveErrorMessage(Object error) {
+    final text = error is AuthException ? error.message : error.toString();
+    if (AuthService.isNetworkError(text)) {
+      return 'Gagal menyimpan profil. ${AuthService.networkErrorMessage}';
+    }
     return switch (error) {
       AuthException(:final message) =>
-        Exception('Gagal memperbarui profil (Auth): $message'),
+        'Gagal memperbarui profil (Auth): $message',
       PostgrestException(:final message) =>
-        Exception('Gagal memperbarui profil di database: $message'),
-      Exception() => error,
-      _ => Exception('Gagal memperbarui profil pengguna: $error'),
+        'Gagal memperbarui profil di database: $message',
+      Exception() => text.replaceFirst('Exception: ', ''),
+      _ => 'Gagal memperbarui profil pengguna: $error',
     };
   }
 }
