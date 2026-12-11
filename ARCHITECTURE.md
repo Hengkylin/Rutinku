@@ -160,7 +160,7 @@ rutinku_flutter/
 ├── android/app/src/main/AndroidManifest.xml  # intent-filter deep link io.supabase.rutinku://login-callback/ (link verifikasi)
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (283 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (298 Unit & Widget Test)
 │   ├── app_logger_test.dart              # Unit test AppLogger (format, file, rotasi, stack trace, log Supabase, sensor level & email)
 │   ├── log_viewer_screen_test.dart       # Widget test Log Aplikasi (tampil, salin, muat ulang, hapus dengan konfirmasi)
 │   ├── analytics_service_test.dart       # Unit test AnalyticsService (data mock, tanggal acuan tetap, hitungan matematis)
@@ -179,6 +179,7 @@ rutinku_flutter/
 │   ├── habit_write_queue_test.dart       # Unit test antrian tulis HabitRepository: check-in cepat tidak saling menimpa (issue #6)
 │   ├── network_error_test.dart           # Izin INTERNET di manifest release + pesan error jaringan AuthService
 │   ├── secure_storage_test.dart          # Sesi login terenkripsi, migrasi token lama, manifest tanpa backup (P12)
+│   ├── project_review_test.dart          # Project review (P13): koreksi progres, pengingat setelah restore, habit stacking
 │   ├── reminder_screen_test.dart         # Widget test halaman Pengingat (urutan, status, form edit, izin, lonceng Dashboard)
 │   ├── reminder_skip_completed_test.dart # Unit test pengingat dilewati hari ini setelah rutinitas selesai (issue #7)
 │   ├── schedule_days_test.dart           # Jadwal per hari: model, streak, progres, analitik, alarm mingguan, form, kartu, Dashboard

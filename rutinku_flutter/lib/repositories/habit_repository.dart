@@ -252,6 +252,37 @@ class HabitRepository {
     });
   }
 
+  // UPDATE (Progressive Habit): Mengurangi progres angka harian (-1),
+  // untuk mengoreksi salah tekan [+].
+  Future<void> decrementHabitProgress(String id, DateTime date) {
+    return _locked(() async {
+      final habits = await fetchHabits();
+      final index = habits.indexWhere((h) => h.id == id);
+      if (index == -1) return;
+
+      final updated = habits[index].decrementProgress(date);
+      if (identical(updated, habits[index])) return;
+      habits[index] = updated;
+      await _saveHabitsToStorage(habits);
+      await _refreshReminderAfterRecordChange(habits[index], date);
+    });
+  }
+
+  /// Menyusun ulang SEMUA pengingat dari daftar rutinitas yang tersimpan di
+  /// HP: semua alarm lama dibatalkan, lalu tiap rutinitas yang punya jam
+  /// pengingat dijadwalkan lagi. Dipanggil setelah data diganti dari luar
+  /// (restore cloud, berganti akun) — tanpa ini rutinitas hasil restore
+  /// tidak pernah mengingatkan, sedangkan alarm rutinitas lama tetap muncul.
+  Future<void> rescheduleAllReminders() {
+    return _locked(() async {
+      final habits = await fetchHabits();
+      await _notificationService.cancelAllReminders();
+      for (final habit in habits) {
+        await _scheduleReminderIfPresent(habit);
+      }
+    });
+  }
+
   // UPDATE (Mood & Recovery Record): Mengubah status, mood, dan catatan refleksi
   Future<void> updateRecordDetails(
     String id,

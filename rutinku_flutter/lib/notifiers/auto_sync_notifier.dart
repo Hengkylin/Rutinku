@@ -303,7 +303,8 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
 
     if (changed) {
       _lastSyncedJson = null;
-      await _cancelReminders();
+      // Alarm akun lama dibatalkan, alarm akun ini dijadwalkan lagi.
+      await _resyncReminders();
       ref.invalidate(habitNotifierProvider);
     }
   }
@@ -345,6 +346,14 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
     return true;
   }
 
+  Future<void> _resyncReminders() async {
+    try {
+      await ref.read(reminderResyncProvider)();
+    } catch (e, s) {
+      _log.warning('Gagal menyusun ulang pengingat', e, s);
+    }
+  }
+
   Future<void> _cancelReminders() async {
     try {
       await ref.read(autoSyncCancelRemindersProvider)();
@@ -368,6 +377,7 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
         // HP baru / data HP kosong -> pulihkan dari cloud.
         await _repo.restoreHabitsFromCloud();
         _log.info('Restore otomatis: ${cloud.length} rutinitas dari cloud');
+        await _resyncReminders();
         _lastSyncedJson = prefs.getString(HabitRepository.storageKey) ?? '[]';
         ref.invalidate(habitNotifierProvider);
         await _markSynced(prefs);

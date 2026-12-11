@@ -69,8 +69,10 @@ void main() {
 
   final fixedNow = DateTime(2026, 11, 26, 9, 30);
   late MockSyncRepository repo;
+  var resyncCalls = 0;
 
   setUp(() {
+    resyncCalls = 0;
     repo = MockSyncRepository();
     when(() => repo.isLoggedIn).thenReturn(true);
     when(() => repo.currentUserId).thenReturn('user-a');
@@ -96,6 +98,7 @@ void main() {
           .overrideWithValue(const Duration(milliseconds: 30)),
       autoSyncRetryProvider.overrideWithValue(const Duration(milliseconds: 60)),
       autoSyncCancelRemindersProvider.overrideWithValue(() async {}),
+      reminderResyncProvider.overrideWithValue(() async => resyncCalls++),
     ]);
     addTearDown(container.dispose);
     // autoDispose: tetap hidup selama didengarkan.
@@ -488,6 +491,47 @@ void main() {
       expect(decode(stored(prefs, stash(habitsKey, 'user-a'))!).length, 2);
       expect(prefs.getBool(stash(AutoSyncNotifier.pendingKey, 'user-a')),
           isFalse);
+    });
+  });
+
+  group('Pengingat disusun ulang setelah data diganti (project review)', () {
+    test('restore otomatis di HP kosong menjadwalkan pengingat', () async {
+      await setLocal([]);
+      final cloud = [habit('x')];
+      when(() => repo.fetchHabitsFromCloud()).thenAnswer((_) async => cloud);
+      when(() => repo.restoreHabitsFromCloud()).thenAnswer((_) async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(HabitRepository.storageKey, encode(cloud));
+        return cloud;
+      });
+      makeContainer();
+      await wait(100);
+
+      expect(resyncCalls, 1);
+    });
+
+    test('login akun lain menyusun ulang pengingat akun itu', () async {
+      await setLocal([habit('b1')], extra: {
+        AutoSyncNotifier.ownerKey: 'user-b',
+        AutoSyncNotifier.stashKey(HabitRepository.storageKey, 'user-a'):
+            encode([habit('a1')]),
+      });
+      when(() => repo.fetchHabitsFromCloud())
+          .thenAnswer((_) async => [habit('a1')]);
+      makeContainer();
+      await wait();
+
+      expect(resyncCalls, 1);
+    });
+
+    test('akun & data sama: pengingat tidak diubah', () async {
+      await setLocal([habit('a')], extra: {AutoSyncNotifier.ownerKey: 'user-a'});
+      when(() => repo.fetchHabitsFromCloud())
+          .thenAnswer((_) async => [habit('a')]);
+      makeContainer();
+      await wait();
+
+      expect(resyncCalls, 0);
     });
   });
 

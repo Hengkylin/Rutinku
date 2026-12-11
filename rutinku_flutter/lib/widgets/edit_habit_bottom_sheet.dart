@@ -16,6 +16,36 @@ class EditHabitBottomSheet extends ConsumerStatefulWidget {
     required this.habit,
   });
 
+  /// Rutinitas yang boleh dipilih sebagai pemicu (habit stacking) untuk
+  /// [habit]: semua kecuali dirinya sendiri dan rutinitas turunannya
+  /// (anak, cucu, ...). Memilih turunan sebagai induk membuat rantai
+  /// melingkar (A → B → A).
+  static List<HabitModel> parentOptionsFor(
+    HabitModel habit,
+    List<HabitModel> all,
+  ) {
+    final blocked = <String>{habit.id};
+    var added = true;
+    while (added) {
+      added = false;
+      for (final h in all) {
+        if (!blocked.contains(h.id) &&
+            h.parentHabitId != null &&
+            blocked.contains(h.parentHabitId)) {
+          blocked.add(h.id);
+          added = true;
+        }
+      }
+    }
+    return all.where((h) => !blocked.contains(h.id)).toList();
+  }
+
+  /// [parentId] jika masih ada di [options]; `null` jika induknya sudah
+  /// dihapus (atau tidak sah). Mencegah DropdownButton menerima nilai yang
+  /// tidak ada di daftarnya.
+  static String? validParentId(String? parentId, List<HabitModel> options) =>
+      options.any((h) => h.id == parentId) ? parentId : null;
+
   @override
   ConsumerState<EditHabitBottomSheet> createState() =>
       _EditHabitBottomSheetState();
@@ -44,7 +74,15 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
     _targetController =
         TextEditingController(text: widget.habit.targetValue.toString());
     _unitController = TextEditingController(text: widget.habit.unit ?? '');
-    _selectedParentHabitId = widget.habit.parentHabitId;
+    // Induk yang sudah dihapus dianggap "tidak ditautkan". Jika daftar
+    // rutinitas belum termuat, nilai asli dipertahankan dan disaring di build().
+    final loaded = ref.read(habitNotifierProvider).value;
+    _selectedParentHabitId = loaded == null
+        ? widget.habit.parentHabitId
+        : EditHabitBottomSheet.validParentId(
+            widget.habit.parentHabitId,
+            EditHabitBottomSheet.parentOptionsFor(widget.habit, loaded),
+          );
     _scheduledDays = ScheduleDaysField.initialFor(widget.habit);
   }
 
@@ -69,7 +107,13 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
             Validators.normalizeHabitTitle(_titleController.text),
             _categoryController.text.trim(),
             _reminderController.text.trim(),
-            parentHabitId: _selectedParentHabitId,
+            parentHabitId: EditHabitBottomSheet.validParentId(
+              _selectedParentHabitId,
+              EditHabitBottomSheet.parentOptionsFor(
+                widget.habit,
+                ref.read(habitNotifierProvider).value ?? const [],
+              ),
+            ),
             targetValue: Validators.parseTargetValue(_targetController.text) ??
                 Validators.minTargetValue,
             unit: Validators.normalizeOptional(_unitController.text),
@@ -182,10 +226,11 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final habitState = ref.watch(habitNotifierProvider);
-    // Hindari rutinitas itu sendiri agar tidak terjadi circular dependency
-    final availableParents = (habitState.value ?? [])
-        .where((h) => h.id != widget.habit.id)
-        .toList();
+    // Tanpa dirinya sendiri & turunannya agar rantai tidak melingkar.
+    final availableParents = EditHabitBottomSheet.parentOptionsFor(
+      widget.habit,
+      habitState.value ?? const [],
+    );
 
     return SingleChildScrollView(
       child: Padding(
@@ -294,7 +339,13 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
-                initialValue: _selectedParentHabitId,
+                // Dibuat ulang saat daftar rutinitas berubah (mis. baru
+                // termuat) agar nilai awalnya selalu ada di daftar pilihan.
+                key: ValueKey('parent_${availableParents.length}'),
+                initialValue: EditHabitBottomSheet.validParentId(
+                  _selectedParentHabitId,
+                  availableParents,
+                ),
                 isExpanded: true,
                 decoration: _inputDecoration(hintText: 'Pilih rutinitas pemicu'),
                 items: [

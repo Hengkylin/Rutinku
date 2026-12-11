@@ -10,6 +10,12 @@ final habitRepositoryProvider = Provider<HabitRepository>((ref) {
   return HabitRepository();
 });
 
+/// Menyusun ulang semua pengingat dari data rutinitas di HP. Dipakai setelah
+/// data diganti dari luar (restore cloud, berganti akun). Bisa diganti di tes.
+final reminderResyncProvider = Provider<Future<void> Function()>(
+  (ref) => ref.read(habitRepositoryProvider).rescheduleAllReminders,
+);
+
 final habitNotifierProvider =
     AsyncNotifierProvider<HabitNotifier, List<HabitModel>>(() {
       return HabitNotifier();
@@ -171,6 +177,30 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
 
     try {
       await _repository.incrementHabitProgress(id, date);
+    } catch (e, s) {
+      _fail(previousState, 'Gagal memperbarui progres rutinitas', e, s);
+    }
+  }
+
+  // FITUR: Koreksi progres (-1) untuk salah tekan [+]
+  Future<void> decrementHabitProgress(String id, DateTime date) async {
+    final previousState = state;
+    final currentList = state.value;
+    if (currentList == null) return;
+
+    final habitIndex = currentList.indexWhere((h) => h.id == id);
+    if (habitIndex == -1) return;
+
+    final current = currentList[habitIndex];
+    final updated = current.decrementProgress(date);
+    if (identical(updated, current)) return; // progres sudah 0
+
+    final updatedList = List<HabitModel>.from(currentList);
+    updatedList[habitIndex] = updated;
+    state = AsyncValue.data(updatedList);
+
+    try {
+      await _repository.decrementHabitProgress(id, date);
     } catch (e, s) {
       _fail(previousState, 'Gagal memperbarui progres rutinitas', e, s);
     }

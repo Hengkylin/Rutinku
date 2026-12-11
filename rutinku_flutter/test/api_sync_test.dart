@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rutinku_flutter/models/habit_model.dart';
+import 'package:rutinku_flutter/notifiers/habit_notifier.dart';
 import 'package:rutinku_flutter/notifiers/sync_notifier.dart';
 import 'package:rutinku_flutter/repositories/sync_repository.dart';
 
@@ -19,6 +20,8 @@ void main() {
       container = ProviderContainer(
         overrides: [
           syncRepositoryProvider.overrideWithValue(mockRepository),
+          // Restore menyusun ulang pengingat: jangan sentuh plugin di tes.
+          reminderResyncProvider.overrideWithValue(() async {}),
         ],
       );
     });

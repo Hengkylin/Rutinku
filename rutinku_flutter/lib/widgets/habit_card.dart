@@ -466,6 +466,8 @@ class HabitCard extends ConsumerWidget {
 
   /// Progres angka (mis. "3 / 8 gelas") + tombol [+]. Saat target tercapai,
   /// tombol [+] diganti ikon centang hijau.
+  /// Koreksi salah tekan: ketuk centang hijau, atau tekan lama tombol [+],
+  /// untuk mengurangi progres 1.
   Widget _buildProgressAction(
     BuildContext context,
     WidgetRef ref,
@@ -492,15 +494,22 @@ class HabitCard extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         if (isCompleted)
-          Container(
-            key: Key('habit_done_${habit.id}'),
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
+          Tooltip(
+            message: 'Ketuk untuk mengurangi 1',
+            child: Material(
               color: doneColor,
-              shape: BoxShape.circle,
+              shape: const CircleBorder(),
+              child: InkWell(
+                key: Key('habit_done_${habit.id}'),
+                customBorder: const CircleBorder(),
+                onTap: () => _decrementProgress(context, ref),
+                child: const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Icon(Icons.check, color: Colors.white, size: 22),
+                ),
+              ),
             ),
-            child: const Icon(Icons.check, color: Colors.white, size: 22),
           )
         else
           Material(
@@ -510,6 +519,9 @@ class HabitCard extends ConsumerWidget {
               key: Key('habit_increment_${habit.id}'),
               customBorder: const CircleBorder(),
               onTap: () => _incrementProgress(context, ref),
+              onLongPress: current > 0
+                  ? () => _decrementProgress(context, ref)
+                  : null,
               child: const SizedBox(
                 width: 40,
                 height: 40,
@@ -528,6 +540,35 @@ class HabitCard extends ConsumerWidget {
           .incrementHabitProgress(habit.id, ref.read(todayProvider));
       if (!context.mounted) return;
       _showProgressAddedDialog(context);
+    } catch (e) {
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      );
+    }
+  }
+
+  /// Mengurangi progres hari ini 1 (koreksi salah tekan [+]).
+  Future<void> _decrementProgress(BuildContext context, WidgetRef ref) async {
+    final today = ref.read(todayProvider);
+    try {
+      await ref
+          .read(habitNotifierProvider.notifier)
+          .decrementHabitProgress(habit.id, today);
+      if (!context.mounted) return;
+      final updated = ref
+          .read(habitNotifierProvider)
+          .value
+          ?.where((h) => h.id == habit.id)
+          .firstOrNull;
+      final value = updated?.getRecordOn(today)?.currentValue ?? 0;
+      final unit = habit.unit == null ? '' : ' ${habit.unit}';
+      showAppSnackBar(
+        context,
+        'Progres dikurangi: $value / ${habit.targetValue}$unit',
+      );
     } catch (e) {
       if (!context.mounted) return;
       showAppSnackBar(
