@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/app_logger.dart';
 import '../services/auth_service.dart';
+import '../utils/error_text.dart';
 
 /// Data profil satu akun (nama wajib, telepon opsional).
 class ProfileData {
@@ -154,7 +155,7 @@ class ProfileRepository {
         'Gagal memperbarui profil (Auth): $message',
       PostgrestException(:final message) =>
         'Gagal memperbarui profil di database: $message',
-      Exception() => text.replaceFirst('Exception: ', ''),
+      Exception() => errorText(error),
       _ => 'Gagal memperbarui profil pengguna: $error',
     };
   }

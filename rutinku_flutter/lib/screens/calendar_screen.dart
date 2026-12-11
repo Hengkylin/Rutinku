@@ -206,7 +206,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 32),
                       child: Text(
-                        'Terjadi kesalahan: $err',
+                        'Terjadi kesalahan: ${errorText(err)}',
                         textAlign: TextAlign.center,
                       ),
                     ),

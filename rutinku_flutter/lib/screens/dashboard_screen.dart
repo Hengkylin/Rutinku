@@ -353,7 +353,7 @@ class DashboardScreen extends ConsumerWidget {
                           size: 48,
                         ),
                         const SizedBox(height: 16),
-                        Text(error.toString(), textAlign: TextAlign.center),
+                        Text(errorText(error), textAlign: TextAlign.center),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
                           onPressed: () => ref

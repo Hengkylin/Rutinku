@@ -584,11 +584,7 @@ class HabitCard extends ConsumerWidget {
       _showProgressAddedDialog(context);
     } catch (e) {
       if (!context.mounted) return;
-      showAppSnackBar(
-        context,
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
-      );
+      showAppSnackBar(context, errorText(e), isError: true);
     }
   }
 
@@ -613,11 +609,7 @@ class HabitCard extends ConsumerWidget {
       );
     } catch (e) {
       if (!context.mounted) return;
-      showAppSnackBar(
-        context,
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
-      );
+      showAppSnackBar(context, errorText(e), isError: true);
     }
   }
 

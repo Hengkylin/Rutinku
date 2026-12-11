@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+export '../utils/error_text.dart';
+
 /// Helper tunggal untuk menampilkan SnackBar bergaya seragam di seluruh
 /// aplikasi (merah untuk error, hijau untuk sukses).
 ///
@@ -25,7 +27,3 @@ void showAppSnackBar(
     ),
   );
 }
-
-/// Pesan error untuk pengguna: tanpa awalan teknis "Exception: ".
-String errorText(Object error) =>
-    error.toString().replaceFirst('Exception: ', '');

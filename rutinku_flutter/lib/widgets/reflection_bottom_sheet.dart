@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import 'app_snackbar.dart';
+import 'primary_button.dart';
 
 class ReflectionBottomSheet extends ConsumerStatefulWidget {
   final HabitModel habit;
@@ -327,33 +328,11 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: ElevatedButton(
+              child: PrimaryButton(
                 key: const Key('reflection_save_button'),
-                onPressed: _isSaving ? null : _handleSave,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1E293B), // Sleek Slate
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: _isSaving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Simpan Jurnal',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                text: 'Simpan Jurnal',
+                isLoading: _isSaving,
+                onPressed: _handleSave,
               ),
             ),
           ],

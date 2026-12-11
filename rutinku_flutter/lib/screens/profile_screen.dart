@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../notifiers/profile_notifier.dart';
 import '../repositories/profile_repository.dart';
+import '../services/auth_service.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/profile_form.dart';
 import 'log_viewer_screen.dart';
@@ -17,9 +17,11 @@ class ProfileScreen extends ConsumerWidget {
   static const _navy = Color(0xFF1E293B);
   static const _lime = Color(0xFFD9F99D);
 
+  /// Email akun yang login, lewat [AuthService] (layar tidak mengakses
+  /// Supabase langsung). `null` jika belum login / Supabase belum siap (tes).
   String? get _currentEmail {
     try {
-      return Supabase.instance.client.auth.currentUser?.email;
+      return AuthService().currentUser?.email;
     } catch (_) {
       return null;
     }
@@ -90,7 +92,7 @@ class ProfileScreen extends ConsumerWidget {
           const Icon(Icons.cloud_off_rounded, color: Colors.red, size: 44),
           const SizedBox(height: 12),
           Text(
-            error.toString().replaceFirst('Exception: ', ''),
+            errorText(error),
             textAlign: TextAlign.center,
             style: const TextStyle(color: Color(0xFF475569)),
           ),

@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../notifiers/habit_notifier.dart';
 import '../utils/validators.dart';
 import 'app_snackbar.dart';
+import 'habit_form_parts.dart';
 import 'habit_target_fields.dart';
+import 'primary_button.dart';
 import 'reminder_time_field.dart';
 import 'schedule_days_field.dart';
 
@@ -86,32 +88,6 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
     }
   }
 
-  InputDecoration _inputDecoration({String? hintText}) {
-    return InputDecoration(
-      hintText: hintText,
-      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      filled: true,
-      fillColor: Colors.white,
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.grey.shade200, width: 1.5),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF1E293B), width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.red, width: 1.5),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.red, width: 1.5),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final habitState = ref.watch(habitNotifierProvider);
@@ -128,81 +104,32 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Header Text
-              const Text(
-                'RUTINITAS BARU',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.0,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Tambah kebiasaan',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E293B),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Mulai rutinitas baru untuk mendukung hari-harimu.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey.shade600,
-                ),
+              const HabitSheetHeader(
+                overline: 'RUTINITAS BARU',
+                title: 'Tambah kebiasaan',
+                subtitle: 'Mulai rutinitas baru untuk mendukung hari-harimu.',
               ),
               const SizedBox(height: 24),
 
               // 1. Nama Kebiasaan
-              const Text(
-                'Nama kebiasaan',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
-                ),
-              ),
+              const HabitFieldLabel('Nama kebiasaan'),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _titleController,
                 enabled: !_isSubmitting,
                 decoration:
-                    _inputDecoration(hintText: 'Contoh: Minum 2L Air'),
+                    habitInputDecoration(hintText: 'Contoh: Minum 2L Air'),
                 validator: Validators.validateHabitTitle,
               ),
               const SizedBox(height: 18),
 
               // 2. Kategori
-              const Text(
-                'Kategori',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
-                ),
-              ),
+              const HabitFieldLabel('Kategori'),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _categoryController,
                 enabled: !_isSubmitting,
-                decoration: _inputDecoration(hintText: 'Contoh: Kesehatan'),
+                decoration: habitInputDecoration(hintText: 'Contoh: Kesehatan'),
               ),
               const SizedBox(height: 18),
 
@@ -210,25 +137,18 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
               HabitTargetFields(
                 targetController: _targetController,
                 unitController: _unitController,
-                decoration: _inputDecoration,
+                decoration: habitInputDecoration,
                 enabled: !_isSubmitting,
               ),
               const SizedBox(height: 18),
 
               // 3. Tautkan dengan Rutinitas (Habit Stacking)
-              const Text(
-                'Tautkan dengan Rutinitas (Habit Stacking)',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
-                ),
-              ),
+              const HabitFieldLabel('Tautkan dengan Rutinitas (Habit Stacking)'),
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
                 initialValue: _selectedParentHabitId,
                 isExpanded: true,
-                decoration: _inputDecoration(hintText: 'Pilih rutinitas pemicu'),
+                decoration: habitInputDecoration(hintText: 'Pilih rutinitas pemicu'),
                 items: [
                   const DropdownMenuItem<String?>(
                     value: null,
@@ -255,14 +175,7 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
               const SizedBox(height: 18),
 
               // Jadwal hari
-              const Text(
-                'Jadwal hari',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
-                ),
-              ),
+              const HabitFieldLabel('Jadwal hari'),
               const SizedBox(height: 8),
               ScheduleDaysField(
                 initialDays: _scheduledDays,
@@ -272,52 +185,22 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
               const SizedBox(height: 18),
 
               // 3. Waktu Pengingat
-              const Text(
-                'Waktu pengingat',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF334155),
-                ),
-              ),
+              const HabitFieldLabel('Waktu pengingat'),
               const SizedBox(height: 8),
               ReminderTimeField(
                 controller: _reminderController,
                 enabled: !_isSubmitting,
-                decoration: _inputDecoration(),
+                decoration: habitInputDecoration(),
               ),
               const SizedBox(height: 28),
 
               // Tombol Simpan
               SizedBox(
                 width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1E293B),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: _isSubmitting ? null : _submit,
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Simpan',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                child: PrimaryButton(
+                  text: 'Simpan',
+                  isLoading: _isSubmitting,
+                  onPressed: _submit,
                 ),
               ),
             ],

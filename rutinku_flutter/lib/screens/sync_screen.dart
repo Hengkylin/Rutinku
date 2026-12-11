@@ -7,6 +7,7 @@ import '../models/habit_model.dart';
 import '../notifiers/auto_sync_notifier.dart';
 import '../notifiers/sync_notifier.dart';
 import '../notifiers/today_notifier.dart';
+import '../widgets/app_snackbar.dart';
 import 'login_screen.dart';
 
 class SyncScreen extends ConsumerStatefulWidget {
@@ -520,7 +521,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              error.toString(),
+              errorText(error),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,

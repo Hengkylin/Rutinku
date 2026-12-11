@@ -99,11 +99,7 @@ class _ProfileFormState extends ConsumerState<ProfileForm> {
     } catch (e) {
       _setSaving(false);
       if (!mounted) return;
-      showAppSnackBar(
-        context,
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
-      );
+      showAppSnackBar(context, errorText(e), isError: true);
     }
   }
 
