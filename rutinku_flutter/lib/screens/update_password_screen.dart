@@ -7,6 +7,7 @@ import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/primary_button.dart';
 
 /// Langkah 3 reset password: membuat password baru. Dibuka oleh
 /// `VerifyResetCodeScreen` setelah kode 6 digit dari email terverifikasi
@@ -199,29 +200,11 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
   }
 
   Widget _buildSubmitButton() {
-    return ElevatedButton(
+    return PrimaryButton(
       key: const Key('update_password_submit_button'),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        elevation: 0,
-      ),
+      text: 'Simpan Password',
+      isLoading: _isLoading,
       onPressed: _isLoading ? null : _handleSubmit,
-      child: _isLoading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.4,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-              ),
-            )
-          : const Text(
-              'Simpan Password',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
     );
   }
 }

@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/primary_button.dart';
 import 'log_viewer_screen.dart';
 import 'main_screen.dart';
 
@@ -225,36 +226,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          ElevatedButton(
+                          PrimaryButton(
                             key: const Key('login_submit_button'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _navy,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 0,
-                            ),
+                            text: 'Login',
+                            isLoading: _isLoading,
                             onPressed: _isLoading ? null : _handleLogin,
-                            child: _isLoading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.4,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : const Text(
-                                    'Login',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
                           ),
                         ],
                       ),

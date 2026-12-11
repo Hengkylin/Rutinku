@@ -144,7 +144,7 @@ Konfigurasi berikut sudah diterapkan di project (tidak perlu diubah manual):
 ## 6. Pengujian Otomatis & Analisis Kode
 
 ```bash
-# Seluruh unit test & widget test (298 test)
+# Seluruh unit test & widget test (301 test)
 flutter test
 
 # Pengujian sistem log: AppLogger (file, rotasi, error & stack trace, log Supabase, sensor data) & layar Log Aplikasi

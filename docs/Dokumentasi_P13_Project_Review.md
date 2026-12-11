@@ -64,7 +64,7 @@ Sebelumnya, rutinitas bertarget (mis. 8 gelas) hanya bisa ditambah. Salah tekan 
 
 ## 5. Pengujian
 
-`test/project_review_test.dart` (12 tes) dan tambahan 3 tes di `test/auto_sync_test.dart`, total **298 tes**.
+`test/project_review_test.dart` (12 tes) dan tambahan 3 tes di `test/auto_sync_test.dart`, total **298 tes** (301 setelah tes `PrimaryButton` ditambahkan).
 
 | Kelompok | Tes |
 | --- | --- |
@@ -76,9 +76,11 @@ Sebelumnya, rutinitas bertarget (mis. 8 gelas) hanya bisa ditambah. Salah tekan 
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `flutter analyze` | [isi] |
-| `flutter test` | [isi: 298 tes lulus] |
+| `flutter analyze` | `No issues found!` |
+| `flutter test` | `00:15 +301: All tests passed!` (298 tes project review + 3 tes `PrimaryButton` dari review Pertemuan 3) |
 | GitHub Actions (push `v1.0_dev`) | [isi: run #, screenshot] |
-| HP: Clear storage → login → pengingat rutinitas muncul pada jamnya | [isi + screenshot notifikasi] |
+| HP: logout → login lagi → pengingat dijadwalkan ulang | Log Aplikasi 11 Des 09:33:37: *"Data lokal akun ini dikembalikan dari simpanan"* lalu *"Pengingat #986592312 dijadwalkan harian pukul 11:13"* (sebelum perbaikan, baris pengingat tidak muncul setelah login) |
 | HP: A ← B ditautkan, hapus A, edit B → form terbuka normal | [isi + screenshot] |
 | HP: rutinitas 8 gelas, salah tekan [+], ketuk centang/tekan lama → progres berkurang | [isi + screenshot] |
+
+**Ketahanan saat server/jaringan bermasalah (log 8 Des):** server Supabase sempat membalas *error code 526* lalu HP offline (*Failed host lookup*). Error tidak ditampilkan ke pengguna, sinkron otomatis menandai *"akan dicoba lagi"*, dan pukul 12:44:05 tercatat *"Backup otomatis berhasil"*.

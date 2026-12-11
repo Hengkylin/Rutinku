@@ -7,6 +7,7 @@ import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/primary_button.dart';
 import 'verify_reset_code_screen.dart';
 
 /// Halaman Lupa Password: mengirim kode reset 6 digit ke email via Supabase
@@ -147,37 +148,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             validator: Validators.validateEmail,
                           ),
                           const SizedBox(height: 24),
-                          ElevatedButton(
+                          PrimaryButton(
                             key: const Key('forgot_password_submit_button'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _navy,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 0,
-                            ),
-                            onPressed:
-                                _isLoading ? null : _handleSendResetCode,
-                            child: _isLoading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.4,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : const Text(
-                                    'Kirim Kode Reset',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
+                            text: 'Kirim Kode Reset',
+                            isLoading: _isLoading,
+                            onPressed: _isLoading ? null : _handleSendResetCode,
                           ),
                         ],
                       ),

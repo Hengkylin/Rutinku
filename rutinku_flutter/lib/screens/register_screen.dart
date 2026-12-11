@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/primary_button.dart';
 import 'main_screen.dart';
 
 /// Halaman Registrasi akun baru berbasis Supabase Auth.
@@ -272,36 +273,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ),
                           const SizedBox(height: 24),
-                          ElevatedButton(
+                          PrimaryButton(
                             key: const Key('register_submit_button'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _navy,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 0,
-                            ),
+                            text: 'Register',
+                            isLoading: _isLoading,
                             onPressed: _isLoading ? null : _handleRegister,
-                            child: _isLoading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.4,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : const Text(
-                                    'Register',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
                           ),
                         ],
                       ),

@@ -7,6 +7,7 @@ import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/primary_button.dart';
 import 'update_password_screen.dart';
 
 /// Langkah 2 reset password: memasukkan kode 6 digit dari email.
@@ -191,31 +192,11 @@ class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
               validator: Validators.validateOtpCode,
             ),
             const SizedBox(height: 24),
-            ElevatedButton(
+            PrimaryButton(
               key: const Key('reset_code_submit_button'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _navy,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 0,
-              ),
+              text: 'Verifikasi Kode',
+              isLoading: _isVerifying,
               onPressed: _isBusy ? null : _handleVerify,
-              child: _isVerifying
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Text(
-                      'Verifikasi Kode',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                    ),
             ),
           ],
         ),
