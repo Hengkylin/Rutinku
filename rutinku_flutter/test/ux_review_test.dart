@@ -7,8 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rutinku_flutter/models/habit_model.dart';
 import 'package:rutinku_flutter/notifiers/habit_notifier.dart';
+import 'package:rutinku_flutter/notifiers/profile_notifier.dart';
 import 'package:rutinku_flutter/notifiers/today_notifier.dart';
 import 'package:rutinku_flutter/repositories/habit_repository.dart';
+import 'package:rutinku_flutter/repositories/profile_repository.dart';
 import 'package:rutinku_flutter/screens/calendar_screen.dart';
 import 'package:rutinku_flutter/screens/dashboard_screen.dart';
 import 'package:rutinku_flutter/screens/login_screen.dart';
@@ -24,6 +26,16 @@ class FailingCheckInRepository extends HabitRepository {
   @override
   Future<void> toggleCheckIn(String id, DateTime date) async =>
       throw Exception('disk penuh');
+}
+
+/// Profil palsu untuk sapaan Dashboard (tanpa Supabase).
+class NamedProfileRepository extends ProfileRepository {
+  NamedProfileRepository(this.name);
+
+  final String? name;
+
+  @override
+  Future<ProfileData> fetchProfile() async => ProfileData(name: name);
 }
 
 /// Pertemuan 8 — UX review: layout adaptif, keyboard-safe, aksesibilitas
@@ -296,6 +308,53 @@ void main() {
         find.text('Rutinitas "Jalan Pagi" berhasil ditambahkan'),
         findsOneWidget,
       );
+    });
+  });
+
+  // ===========================================================================
+  group('Sapaan Dashboard', () {
+    test('sapaan sesuai jam', () {
+      String at(int h, [int m = 0]) =>
+          greetingFor(DateTime(2026, 12, 11, h, m));
+      expect(at(4), 'Selamat pagi');
+      expect(at(10, 59), 'Selamat pagi');
+      expect(at(11), 'Selamat siang');
+      expect(at(15), 'Selamat sore');
+      expect(at(18), 'Selamat malam');
+      expect(at(3, 59), 'Selamat malam');
+    });
+
+    testWidgets('memakai nama profil akun yang login', (tester) async {
+      screen(tester, 411, 860);
+      seed(habits);
+      await tester.pumpWidget(app(
+        const DashboardScreen(),
+        overrides: [
+          profileRepositoryProvider
+              .overrideWithValue(NamedProfileRepository('Sinta')),
+        ],
+      ));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      expect(find.text('Selamat pagi,'), findsOneWidget); // jam tes 09:00
+      expect(find.text('Ayo bertumbuh, Sinta!'), findsOneWidget);
+      expect(find.textContaining('Hengky'), findsNothing);
+    });
+
+    testWidgets('nama belum diisi / profil gagal dimuat: sapaan tanpa nama',
+        (tester) async {
+      screen(tester, 411, 860);
+      seed(habits);
+      await tester.pumpWidget(app(
+        const DashboardScreen(),
+        overrides: [
+          profileRepositoryProvider
+              .overrideWithValue(NamedProfileRepository(null)),
+        ],
+      ));
+      await tester.pumpAndSettle(const Duration(seconds: 3));
+
+      expect(find.text('Ayo bertumbuh hari ini!'), findsOneWidget);
     });
   });
 }

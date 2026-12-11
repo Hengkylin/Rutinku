@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/habit_model.dart';
 import '../notifiers/auto_sync_notifier.dart';
 import '../notifiers/habit_notifier.dart';
+import '../notifiers/profile_notifier.dart';
 import '../notifiers/today_notifier.dart';
 import '../widgets/add_habit_bottom_sheet.dart';
 import '../widgets/app_snackbar.dart';
@@ -71,6 +72,8 @@ class DashboardScreen extends ConsumerWidget {
         ? completedTargets / totalTargets
         : 0.0;
 
+    // Sapaan dihitung ulang setiap Dashboard digambar ulang (mis. setelah
+    // check-in) dan saat hari berganti; nama dari profil akun yang login.
     // Bagian-bagian layar; disusun ulang sesuai ukuran layar di bawah.
     final header = Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -94,16 +97,20 @@ class DashboardScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Selamat pagi,',
+                            '${greetingFor(ref.read(clockProvider)())},',
+                            key: const Key('dashboard_greeting'),
                             style: TextStyle(
                               color: Colors.grey.shade400,
                               fontSize: 13,
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
-                            'Ayo bertumbuh, Hengky!',
-                            style: TextStyle(
+                          Text(
+                            greetingHeadline(
+                              ref.watch(greetingNameProvider).value,
+                            ),
+                            key: const Key('dashboard_greeting_name'),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 18,
                               fontWeight: FontWeight.bold,

@@ -1,6 +1,6 @@
 # Dokumentasi Pertemuan 8 — UX Review & Aksesibilitas (RutinKu)
 
-**Branch:** `v1.0_dev` · **Versi:** `1.3.0-dev.3+12` · **Cara review:** aplikasi dijalankan (`flutter run`) di HP Android, lalu tiap poin dicek langsung di layar. Bukti otomatis: `test/ux_review_test.dart` (13 tes).
+**Branch:** `v1.0_dev` · **Versi:** `1.3.0-dev.3+12` · **Cara review:** aplikasi dijalankan (`flutter run`) di HP Android, lalu tiap poin dicek langsung di layar. Bukti otomatis: `test/ux_review_test.dart` (16 tes).
 
 ## Ringkasan untuk Reviewer
 
@@ -88,12 +88,22 @@ Sudah ada sebelumnya:
 
 Bukti tes: SnackBar saat check-in dan batal; SnackBar merah dan status kembali saat penyimpanan gagal; konfirmasi setelah rutinitas baru disimpan.
 
+## Tambahan — Sapaan Dashboard
+
+Sebelumnya sapaan Dashboard ditulis tetap: *"Selamat pagi, Ayo bertumbuh, Hengky!"* — tetap "pagi" di malam hari dan tetap "Hengky" untuk akun lain. Sekarang:
+
+- **Salam mengikuti jam HP:** pagi 04.00–10.59, siang 11.00–14.59, sore 15.00–17.59, malam 18.00–03.59 (`greetingFor`).
+- **Nama diambil dari profil akun yang login** (tabel `users`, cache per akun saat offline) lewat `greetingNameProvider`. Setelah nama diubah di Milikku, sapaan langsung ikut berubah. Saat logout lalu login akun lain, nama dimuat ulang.
+- **Nama belum diisi atau profil gagal dimuat** → *"Ayo bertumbuh hari ini!"* (tanpa nama, tidak error).
+
+Posisi kode: `lib/notifiers/profile_notifier.dart` (`greetingFor`, `greetingHeadline`, `greetingNameProvider`) dan header di `lib/screens/dashboard_screen.dart` (`dashboard_greeting`, `dashboard_greeting_name`). Tes: grup "Sapaan Dashboard" di `test/ux_review_test.dart` (3 tes).
+
 ## Hasil Pengujian
 
 | Pemeriksaan | Hasil |
 | --- | --- |
-| `flutter analyze` | No issues found! |
-| `flutter test` | 00:16 +349: All tests passed! (13 tes baru di `ux_review_test.dart`) |
+| `flutter analyze` | No issues found! (ran in 10.8s) |
+| `flutter test` | 00:19 +352: All tests passed! (16 tes baru di `ux_review_test.dart`) |
 
 > Catatan: tes UX baru langsung menemukan 3 overflow nyata yang sudah diperbaiki: (1) Dashboard dengan huruf 1,5× terpotong 135 px di bawah → batas "layar pendek" kini ikut ukuran huruf; (2) baris tanggal Kalender di panel landscape meluber 83 px → tanggal diberi `Expanded` + ellipsis; (3) teks progres "0 / 3 set" di kartu progresif meluber 26 px → lebar tetap 64 dp + `FittedBox`.
 
