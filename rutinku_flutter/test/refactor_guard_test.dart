@@ -64,6 +64,30 @@ void main() {
     });
   });
 
+  group('Tanpa duplikasi — membuka form rutinitas (langkah C)', () {
+    test('form Tambah/Edit hanya dibuka lewat showHabitFormSheet', () {
+      // Tidak ada lagi showModalBottomSheet(... EditHabitBottomSheet(...))
+      // atau AddHabitBottomSheet yang dirakit sendiri di layar/widget lain.
+      final offenders = <String>[];
+      for (final entry in sources.entries) {
+        if (entry.key.endsWith('habit_sheet.dart')) continue;
+        final code = entry.value;
+        var i = code.indexOf('showModalBottomSheet(');
+        while (i >= 0) {
+          final next = code.indexOf('showModalBottomSheet(', i + 1);
+          final chunk = code.substring(i, next < 0 ? code.length : next);
+          if (chunk.contains('EditHabitBottomSheet(habit') ||
+              chunk.contains('AddHabitBottomSheet(')) {
+            offenders.add(entry.key);
+          }
+          i = next;
+        }
+      }
+      expect(offenders, isEmpty);
+      expect(filesContaining('EditHabitBottomSheet.show('), hasLength(3));
+    });
+  });
+
   group('Pemisahan tanggung jawab (fitur Profil)', () {
     String src(String path) => sources[path]!;
 

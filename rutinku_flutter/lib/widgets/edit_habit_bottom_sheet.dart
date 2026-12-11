@@ -6,6 +6,7 @@ import '../notifiers/habit_notifier.dart';
 import '../utils/validators.dart';
 import 'app_snackbar.dart';
 import 'habit_form_parts.dart';
+import 'habit_sheet.dart';
 import 'habit_target_fields.dart';
 import 'primary_button.dart';
 import 'reminder_time_field.dart';
@@ -13,6 +14,10 @@ import 'schedule_days_field.dart';
 
 class EditHabitBottomSheet extends ConsumerStatefulWidget {
   final HabitModel habit;
+
+  /// Membuka form Edit untuk [habit] (lihat [showHabitFormSheet]).
+  static Future<void> show(BuildContext context, HabitModel habit) =>
+      showHabitFormSheet(context, EditHabitBottomSheet(habit: habit));
 
   const EditHabitBottomSheet({
     super.key,

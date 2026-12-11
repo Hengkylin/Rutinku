@@ -383,22 +383,7 @@ class HabitCard extends ConsumerWidget {
                 size: 20,
               ),
               onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.white,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
-                    ),
-                  ),
-                  builder: (context) => Padding(
-                    padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewInsets.bottom,
-                    ),
-                    child: EditHabitBottomSheet(habit: habit),
-                  ),
-                );
+                EditHabitBottomSheet.show(context, habit);
               },
             ),
 

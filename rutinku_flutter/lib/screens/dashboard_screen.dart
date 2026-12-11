@@ -522,30 +522,7 @@ class DashboardScreen extends ConsumerWidget {
                                           title: const Text('Edit Kebiasaan'),
                                           onTap: () {
                                             Navigator.pop(bottomSheetContext);
-                                            showModalBottomSheet(
-                                              context: context,
-                                              isScrollControlled: true,
-                                              backgroundColor: Colors.white,
-                                              shape:
-                                                  const RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.vertical(
-                                                          top: Radius.circular(
-                                                            24,
-                                                          ),
-                                                        ),
-                                                  ),
-                                              builder: (context) => Padding(
-                                                padding: EdgeInsets.only(
-                                                  bottom: MediaQuery.of(context)
-                                                      .viewInsets
-                                                      .bottom,
-                                                ),
-                                                child: EditHabitBottomSheet(
-                                                  habit: habit,
-                                                ),
-                                              ),
-                                            );
+                                            EditHabitBottomSheet.show(context, habit);
                                           },
                                         ),
                                         ListTile(
@@ -643,40 +620,16 @@ class DashboardScreen extends ConsumerWidget {
           if (!context.mounted) return;
 
           if (result is Map) {
-            _showAddHabitBottomSheet(
+            AddHabitBottomSheet.show(
               context,
               initialTitle: result['title'] as String?,
               initialCategory: result['category'] as String?,
             );
           } else if (result == 'custom') {
-            _showAddHabitBottomSheet(context);
+            AddHabitBottomSheet.show(context);
           }
         },
         child: const Icon(Icons.add),
-      ),
-    );
-  }
-
-  void _showAddHabitBottomSheet(
-    BuildContext context, {
-    String? initialTitle,
-    String? initialCategory,
-  }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: AddHabitBottomSheet(
-          initialTitle: initialTitle,
-          initialCategory: initialCategory,
-        ),
       ),
     );
   }

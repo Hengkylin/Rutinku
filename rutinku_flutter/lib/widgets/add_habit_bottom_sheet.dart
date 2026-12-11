@@ -5,6 +5,7 @@ import '../notifiers/habit_notifier.dart';
 import '../utils/validators.dart';
 import 'app_snackbar.dart';
 import 'habit_form_parts.dart';
+import 'habit_sheet.dart';
 import 'habit_target_fields.dart';
 import 'primary_button.dart';
 import 'reminder_time_field.dart';
@@ -19,6 +20,21 @@ class AddHabitBottomSheet extends ConsumerStatefulWidget {
     this.initialTitle,
     this.initialCategory,
   });
+
+  /// Membuka form Tambah, opsional terisi dari templat (lihat
+  /// [showHabitFormSheet]).
+  static Future<void> show(
+    BuildContext context, {
+    String? initialTitle,
+    String? initialCategory,
+  }) =>
+      showHabitFormSheet(
+        context,
+        AddHabitBottomSheet(
+          initialTitle: initialTitle,
+          initialCategory: initialCategory,
+        ),
+      );
 
   @override
   ConsumerState<AddHabitBottomSheet> createState() =>
