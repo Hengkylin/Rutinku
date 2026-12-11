@@ -154,9 +154,8 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
     try {
       await _repository.toggleCheckIn(id, date);
     } catch (e, s) {
-      // Jika repository throw error, kembalikan state ke kondisi sebelumnya
-      state = previousState;
-      _log.severe('Gagal mengubah check-in', e, s);
+      // Kembalikan state sebelumnya lalu laporkan ke UI (P8: tidak gagal diam).
+      _fail(previousState, 'Gagal menyimpan check-in. Coba lagi.', e, s);
     }
   }
 

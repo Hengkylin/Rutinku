@@ -8,6 +8,7 @@ import 'package:table_calendar/table_calendar.dart';
 import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import '../notifiers/today_notifier.dart';
+import '../widgets/app_snackbar.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -57,10 +58,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
       ),
-      body: Column(
-        children: [
-          // Widget Table Calendar
-          Container(
+      // Layout adaptif (P8): layar lebar (tablet / HP landscape) memakai dua
+      // panel — kalender di kiri, agenda di kanan; layar pendek & sempit
+      // memakai tampilan minggu.
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 600;
+          final compact = !wide && constraints.maxHeight < 560;
+          final calendarCard = Container(
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: const BorderRadius.only(
@@ -91,7 +96,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   _focusedDay = focusedDay;
                 });
               },
-              calendarFormat: CalendarFormat.month,
+              // Layar pendek & sempit: tampilan minggu agar daftar tetap
+              // terlihat (P8: layout adaptif).
+              calendarFormat:
+                  compact ? CalendarFormat.week : CalendarFormat.month,
               headerStyle: const HeaderStyle(
                 formatButtonVisible: false,
                 titleCentered: true,
@@ -131,30 +139,35 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 markerSize: 6,
               ),
             ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Header Agenda Hari Terpilih
-          Padding(
+          );
+          final dayHeader = Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.event_note, color: Color(0xFF475569), size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      DateFormat('dd MMMM yyyy').format(currentSelectedDay),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
+                // Expanded + ellipsis: panel sempit / huruf besar tidak
+                // membuat baris ini overflow (P8).
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.event_note, color: Color(0xFF475569), size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          DateFormat('dd MMMM yyyy').format(currentSelectedDay),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E293B),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 if (totalCount > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -180,13 +193,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   ),
               ],
             ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Daftar Rutinitas
-          Expanded(
-            child: habitState.when(
+          );
+          final dayList = habitState.when(
               loading: () =>
                   const Center(child: CircularProgressIndicator()),
               error: (err, stack) => Center(
@@ -281,15 +289,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       ),
                       child: ListTile(
                         onTap: () {
-                          ref
-                              .read(habitNotifierProvider.notifier)
-                              .toggleCheckIn(habit.id, currentSelectedDay);
+                          _toggle(habit, currentSelectedDay);
                         },
                         leading: GestureDetector(
                           onTap: () {
-                            ref
-                                .read(habitNotifierProvider.notifier)
-                                .toggleCheckIn(habit.id, currentSelectedDay);
+                            _toggle(habit, currentSelectedDay);
                           },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
@@ -412,11 +416,52 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   },
                 );
               },
-            ),
-          ),
-        ],
+            );
+
+          if (wide) {
+            return Row(
+              key: const Key('calendar_two_pane'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: (constraints.maxWidth * 0.5).clamp(300.0, 460.0),
+                  child: SingleChildScrollView(child: calendarCard),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 16),
+                      dayHeader,
+                      const SizedBox(height: 12),
+                      Expanded(child: dayList),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
+          return Column(
+            children: [
+              calendarCard,
+              const SizedBox(height: 16),
+              dayHeader,
+              const SizedBox(height: 12),
+              Expanded(child: dayList),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  /// Check-in dari kalender; kegagalan ditampilkan, tidak diam (P8).
+  Future<void> _toggle(HabitModel habit, DateTime day) async {
+    try {
+      await ref.read(habitNotifierProvider.notifier).toggleCheckIn(habit.id, day);
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, errorText(e), isError: true);
+    }
   }
 
   void _showMomentPhotoDialog(

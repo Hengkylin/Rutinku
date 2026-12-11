@@ -260,13 +260,14 @@ rutinku_flutter/
 ├── android/app/src/main/AndroidManifest.xml  # intent-filter deep link io.supabase.rutinku://login-callback/ (link verifikasi)
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (336 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (349 Unit & Widget Test)
 │   ├── app_logger_test.dart              # Unit test AppLogger (format, file, rotasi, stack trace, log Supabase, sensor level & email)
 │   ├── log_viewer_screen_test.dart       # Widget test Log Aplikasi (tampil, salin, muat ulang, hapus dengan konfirmasi)
 │   ├── analytics_service_test.dart       # Unit test AnalyticsService (data mock, tanggal acuan tetap, hitungan matematis)
 │   ├── analytics_screen_test.dart        # Widget test layar Analitik (empty state, kartu, grafik, warna selisih)
 │   ├── auth_service_test.dart            # Unit test AuthService (resetPassword, verifyRecoveryCode, updatePassword, pesan error) dengan mock GoTrueClient
 │   ├── auth_screens_test.dart            # Widget test Lupa Password→Masukkan Kode→Password Baru, dialog verifikasi, & listener error auth
+│   ├── ux_review_test.dart               # P8: layout adaptif, keyboard-safe, aksesibilitas (tap target 48dp, label), feedback aksi
 │   ├── advanced_features_test.dart       # P7: kamera (tersimpan/batal/izin ditolak/gagal) & status izin notifikasi
 │   ├── api_sync_test.dart                # Unit test Cloud Sync & validasi model (MockSyncRepository / mocktail)
 │   ├── auto_sync_test.dart               # Unit & widget test sinkron otomatis (AutoSyncNotifier, kartu SyncScreen)

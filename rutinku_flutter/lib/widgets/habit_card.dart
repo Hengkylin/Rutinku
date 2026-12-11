@@ -114,7 +114,8 @@ class HabitCard extends ConsumerWidget {
                 size: 26,
               ),
             ),
-            const SizedBox(width: 16),
+            // 12 (sebelumnya 16): memberi ruang tombol check-in 48dp.
+            const SizedBox(width: 12),
 
             // 2. Teks Judul dan Informasi
             Expanded(
@@ -374,6 +375,8 @@ class HabitCard extends ConsumerWidget {
 
             // Tombol Ikon Pensil (Edit)
             IconButton(
+              key: Key('habit_edit_${habit.id}'),
+              tooltip: 'Edit rutinitas',
               icon: Icon(
                 Icons.edit,
                 color: Colors.grey.shade400,
@@ -403,6 +406,7 @@ class HabitCard extends ConsumerWidget {
             Tooltip(
               message: 'Abadikan Momen',
               child: IconButton(
+                key: Key('habit_camera_${habit.id}'),
                 icon: Icon(
                   todayRecord?.momentImagePath != null
                       ? Icons.camera_alt
@@ -428,10 +432,33 @@ class HabitCard extends ConsumerWidget {
   }
 
   /// Tombol check-in biasa (target harian = 1).
+  /// Area sentuh 48×48 dp (pedoman aksesibilitas Android) dengan lingkaran
+  /// 44 dp di tengah, efek riak saat diketuk, dan label untuk pembaca layar.
   Widget _buildCheckInButton(bool isCompleted, bool isRest, bool isSkipped) {
-    return GestureDetector(
-      onTap: onToggle,
-      child: AnimatedContainer(
+    return Semantics(
+      container: true,
+      button: true,
+      label: isCompleted
+          ? 'Batalkan selesai "${habit.title}"'
+          : 'Tandai "${habit.title}" selesai',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: Key('habit_checkin_${habit.id}'),
+          customBorder: const CircleBorder(),
+          onTap: onToggle,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(child: _checkInCircle(isCompleted, isRest, isSkipped)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _checkInCircle(bool isCompleted, bool isRest, bool isSkipped) {
+    return AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         width: 44,
         height: 44,
@@ -460,8 +487,7 @@ class HabitCard extends ConsumerWidget {
                       : Colors.grey.shade400)),
           size: 22,
         ),
-      ),
-    );
+      );
   }
 
   /// Progres angka (mis. "3 / 8 gelas") + tombol [+]. Saat target tercapai,
@@ -483,13 +509,21 @@ class HabitCard extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          progressText,
-          key: Key('habit_progress_${habit.id}'),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: isCompleted ? doneColor : const Color(0xFF475569),
+        // Lebar tetap + scaleDown: satuan panjang / huruf sistem besar
+        // mengecilkan teks, bukan membuat kartu overflow ke kanan (P8).
+        SizedBox(
+          width: 64,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              progressText,
+              key: Key('habit_progress_${habit.id}'),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: isCompleted ? doneColor : const Color(0xFF475569),
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 4),
@@ -504,15 +538,22 @@ class HabitCard extends ConsumerWidget {
                 customBorder: const CircleBorder(),
                 onTap: () => _decrementProgress(context, ref),
                 child: const SizedBox(
-                  width: 40,
-                  height: 40,
+                  width: 48,
+                  height: 48,
                   child: Icon(Icons.check, color: Colors.white, size: 22),
                 ),
               ),
             ),
           )
         else
-          Material(
+          // Semantics, bukan Tooltip: Tooltip juga memakai tekan lama dan
+          // akan bentrok dengan tekan lama = kurangi progres.
+          Semantics(
+            container: true,
+            button: true,
+            label: 'Tambah progres "${habit.title}"',
+            hint: 'Tekan lama untuk mengurangi',
+            child: Material(
             color: Colors.grey.shade100,
             shape: const CircleBorder(),
             child: InkWell(
@@ -523,11 +564,12 @@ class HabitCard extends ConsumerWidget {
                   ? () => _decrementProgress(context, ref)
                   : null,
               child: const SizedBox(
-                width: 40,
-                height: 40,
+                width: 48,
+                height: 48,
                 child: Icon(Icons.add, color: Color(0xFF1E293B), size: 22),
               ),
             ),
+          ),
           ),
       ],
     );

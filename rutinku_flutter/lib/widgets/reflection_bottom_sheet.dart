@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
+import 'app_snackbar.dart';
 
 class ReflectionBottomSheet extends ConsumerStatefulWidget {
   final HabitModel habit;
@@ -24,6 +25,7 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
   late String _selectedStatus;
   String? _selectedMood;
   late final TextEditingController _noteController;
+  bool _isSaving = false;
 
   final List<Map<String, String>> _moodOptions = const [
     {'emoji': '😄', 'label': 'Senang'},
@@ -48,13 +50,22 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
 
   Future<void> _handleSave() async {
     final note = _noteController.text.trim();
-    await ref.read(habitNotifierProvider.notifier).updateHabitRecord(
-          widget.habit.id,
-          widget.date,
-          status: _selectedStatus,
-          mood: _selectedMood,
-          note: note.isEmpty ? null : note,
-        );
+    setState(() => _isSaving = true);
+    try {
+      await ref.read(habitNotifierProvider.notifier).updateHabitRecord(
+            widget.habit.id,
+            widget.date,
+            status: _selectedStatus,
+            mood: _selectedMood,
+            note: note.isEmpty ? null : note,
+          );
+    } catch (e) {
+      // P8: gagal menyimpan tidak lagi diam; sheet tetap terbuka.
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      showAppSnackBar(context, errorText(e), isError: true);
+      return;
+    }
 
     if (mounted) {
       Navigator.pop(context);
@@ -90,6 +101,8 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
+        // Geser untuk menutup keyboard (P8: keyboard-safe).
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,7 +328,8 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
               width: double.infinity,
               height: 52,
               child: ElevatedButton(
-                onPressed: _handleSave,
+                key: const Key('reflection_save_button'),
+                onPressed: _isSaving ? null : _handleSave,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1E293B), // Sleek Slate
                   foregroundColor: Colors.white,
@@ -324,13 +338,22 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                child: const Text(
-                  'Simpan Jurnal',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                child: _isSaving
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Simpan Jurnal',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
               ),
             ),
           ],

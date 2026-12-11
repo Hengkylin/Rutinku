@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import '../utils/validators.dart';
+import 'app_snackbar.dart';
 import 'habit_target_fields.dart';
 import 'reminder_time_field.dart';
 import 'schedule_days_field.dart';
@@ -100,11 +101,12 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
+    final title = Validators.normalizeHabitTitle(_titleController.text);
 
     try {
       await ref.read(habitNotifierProvider.notifier).updateHabit(
             widget.habit.id,
-            Validators.normalizeHabitTitle(_titleController.text),
+            title,
             _categoryController.text.trim(),
             _reminderController.text.trim(),
             parentHabitId: EditHabitBottomSheet.validParentId(
@@ -119,16 +121,12 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
             unit: Validators.normalizeOptional(_unitController.text),
             scheduledDays: _scheduledDays,
           );
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      // Umpan balik: konfirmasi setelah sheet tertutup (P8).
+      showAppSnackBar(context, 'Perubahan "$title" disimpan');
+      Navigator.pop(context);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (mounted) showAppSnackBar(context, errorText(e), isError: true);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -191,7 +189,10 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
         );
       } catch (e) {
         messenger.showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(
+            content: Text(errorText(e)),
+            backgroundColor: Colors.red.shade600,
+          ),
         );
       }
     }
@@ -233,6 +234,8 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
     );
 
     return SingleChildScrollView(
+      // Geser daftar untuk menutup keyboard (P8: keyboard-safe).
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
         child: Form(

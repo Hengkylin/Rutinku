@@ -71,14 +71,8 @@ class DashboardScreen extends ConsumerWidget {
         ? completedTargets / totalTargets
         : 0.0;
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 2. Bagian Header Melengkung (Dark Theme)
-            Container(
+    // Bagian-bagian layar; disusun ulang sesuai ukuran layar di bawah.
+    final header = Container(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
               decoration: const BoxDecoration(
                 color: Color(0xFF1E293B),
@@ -93,7 +87,10 @@ class DashboardScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
+                      // Expanded: sapaan panjang / huruf besar / panel
+                      // sempit turun baris, bukan overflow (P8).
+                      Expanded(
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -114,10 +111,15 @@ class DashboardScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      ),
+                      const SizedBox(width: 12),
                       Row(
                         children: [
-                          InkWell(
-                            borderRadius: BorderRadius.circular(21),
+                          Tooltip(
+                            message: 'Cloud Sync',
+                            child: InkWell(
+                            key: const Key('dashboard_sync_button'),
+                            borderRadius: BorderRadius.circular(24),
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -127,8 +129,8 @@ class DashboardScreen extends ConsumerWidget {
                               );
                             },
                             child: Container(
-                              width: 42,
-                              height: 42,
+                              width: 48,
+                              height: 48,
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.1),
                                 shape: BoxShape.circle,
@@ -143,8 +145,8 @@ class DashboardScreen extends ConsumerWidget {
                                   ),
                                   // Titik status sinkron otomatis.
                                   Positioned(
-                                    top: 8,
-                                    right: 8,
+                                    top: 10,
+                                    right: 10,
                                     child: _AutoSyncDot(
                                       status: ref.watch(autoSyncProvider).status,
                                     ),
@@ -153,6 +155,7 @@ class DashboardScreen extends ConsumerWidget {
                               ),
                             ),
                           ),
+                          ),
                           const SizedBox(width: 8),
                           // Lonceng -> halaman Pengingat (sebelumnya hanya
                           // hiasan tanpa aksi).
@@ -160,7 +163,7 @@ class DashboardScreen extends ConsumerWidget {
                             message: 'Pengingat',
                             child: InkWell(
                               key: const Key('dashboard_reminder_button'),
-                              borderRadius: BorderRadius.circular(21),
+                              borderRadius: BorderRadius.circular(24),
                               onTap: () {
                                 Navigator.push(
                                   context,
@@ -171,8 +174,8 @@ class DashboardScreen extends ConsumerWidget {
                                 );
                               },
                               child: Container(
-                                width: 42,
-                                height: 42,
+                                width: 48,
+                                height: 48,
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.1),
                                   shape: BoxShape.circle,
@@ -271,10 +274,9 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-            ),
+            );
 
-            // 3. Bagian Daftar Kebiasaan (Light Theme)
-            Padding(
+    final titleRow = Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -292,14 +294,18 @@ class DashboardScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Kebiasaan hari ini',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1E293B),
+                      // Flexible: huruf sistem besar -> turun baris (P8).
+                      const Flexible(
+                        child: Text(
+                          'Kebiasaan hari ini',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF1E293B),
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -322,11 +328,10 @@ class DashboardScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-            ),
+            );
 
-            // Expanded habit list
-            Expanded(
-              child: Padding(
+    Widget habitList({bool shrinkWrap = false}) {
+      return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: habitState.when(
                   loading: () =>
@@ -398,7 +403,13 @@ class DashboardScreen extends ConsumerWidget {
                       );
                     }
                     return ListView.builder(
-                      padding: EdgeInsets.zero,
+                      key: const Key('dashboard_habit_list'),
+                      shrinkWrap: shrinkWrap,
+                      physics: shrinkWrap
+                          ? const NeverScrollableScrollPhysics()
+                          : null,
+                      // Ruang bawah agar kartu terakhir tidak tertutup FAB.
+                      padding: const EdgeInsets.only(bottom: 88),
                       itemCount: orderedHabits.length,
                       itemBuilder: (context, index) {
                         final habit = orderedHabits[index];
@@ -447,11 +458,8 @@ class DashboardScreen extends ConsumerWidget {
                           child: HabitCard(
                             habit: habit,
                             parentName: parentName,
-                            onToggle: () {
-                              ref
-                                  .read(habitNotifierProvider.notifier)
-                                  .toggleCheckIn(habit.id, today);
-                            },
+                            onToggle: () =>
+                                _toggleCheckIn(context, ref, habit, today),
                             onCaptureMoment: () {
                               _captureMoment(context, ref, habit);
                             },
@@ -556,12 +564,67 @@ class DashboardScreen extends ConsumerWidget {
                     );
                   },
                 ),
+              );
+    }
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: SafeArea(
+        // Layout adaptif (P8):
+        // - lebar >= 600 dan pendek (HP landscape) atau lebar >= 840
+        //   (tablet): dua panel, ringkasan di kiri, daftar di kanan;
+        // - pendek tapi sempit (split screen): seluruh layar ikut menggulir;
+        // - selain itu (HP portrait): kolom biasa, lebar maks 720.
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final height = constraints.maxHeight;
+            // Batas tinggi ikut ukuran huruf sistem: huruf besar membuat
+            // header lebih tinggi, jadi layar lebih cepat dianggap "pendek".
+            final shortHeight = MediaQuery.textScalerOf(context).scale(560);
+            final isShort = height < shortHeight;
+            if (width >= 600 && (isShort || width >= 840)) {
+              return Row(
+                key: const Key('dashboard_two_pane'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: width >= 840 ? 380 : 320,
+                    child: SingleChildScrollView(child: header),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [titleRow, Expanded(child: habitList())],
+                    ),
+                  ),
+                ],
+              );
+            }
+            if (isShort) {
+              return SingleChildScrollView(
+                key: const Key('dashboard_compact_scroll'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [header, titleRow, habitList(shrinkWrap: true)],
+                ),
+              );
+            }
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [header, titleRow, Expanded(child: habitList())],
+                ),
               ),
-            ),
-          ],
+            );
+          },
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        key: const Key('dashboard_add_button'),
+        tooltip: 'Tambah rutinitas',
         backgroundColor: const Color(0xFFD9F99D),
         foregroundColor: Colors.black87,
         onPressed: () async {
@@ -634,10 +697,39 @@ class DashboardScreen extends ConsumerWidget {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
-        );
+        showAppSnackBar(context, errorText(e), isError: true);
       }
+    }
+  }
+
+  /// Check-in / batal check-in dengan umpan balik (P8): SnackBar singkat saat
+  /// berhasil, SnackBar merah saat gagal (status dikembalikan oleh notifier).
+  Future<void> _toggleCheckIn(
+    BuildContext context,
+    WidgetRef ref,
+    HabitModel habit,
+    DateTime today,
+  ) async {
+    final notifier = ref.read(habitNotifierProvider.notifier);
+    try {
+      await notifier.toggleCheckIn(habit.id, today);
+      if (!context.mounted) return;
+      final updated = ref
+          .read(habitNotifierProvider)
+          .value
+          ?.where((h) => h.id == habit.id)
+          .firstOrNull;
+      final done = updated?.isCompletedOn(today) ?? false;
+      showAppSnackBar(
+        context,
+        done
+            ? '"${habit.title}" selesai hari ini ✓'
+            : 'Check-in "${habit.title}" dibatalkan',
+        duration: const Duration(seconds: 2),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      showAppSnackBar(context, errorText(e), isError: true);
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../notifiers/habit_notifier.dart';
 import '../utils/validators.dart';
+import 'app_snackbar.dart';
 import 'habit_target_fields.dart';
 import 'reminder_time_field.dart';
 import 'schedule_days_field.dart';
@@ -57,10 +58,11 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSubmitting = true);
+    final title = Validators.normalizeHabitTitle(_titleController.text);
 
     try {
       await ref.read(habitNotifierProvider.notifier).addHabit(
-            Validators.normalizeHabitTitle(_titleController.text),
+            title,
             category: _categoryController.text.trim().isEmpty
                 ? null
                 : _categoryController.text.trim(),
@@ -73,16 +75,12 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
             unit: Validators.normalizeOptional(_unitController.text),
             scheduledDays: _scheduledDays,
           );
-      if (mounted) Navigator.pop(context);
+      if (!mounted) return;
+      // Umpan balik: konfirmasi setelah sheet tertutup (P8).
+      showAppSnackBar(context, 'Rutinitas "$title" berhasil ditambahkan');
+      Navigator.pop(context);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (mounted) showAppSnackBar(context, errorText(e), isError: true);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -120,6 +118,8 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
     final existingHabits = habitState.value ?? [];
 
     return SingleChildScrollView(
+      // Geser daftar untuk menutup keyboard (P8: keyboard-safe).
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
         child: Form(
