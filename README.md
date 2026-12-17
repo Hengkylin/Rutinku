@@ -58,7 +58,7 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 | --- | --- |
 | `main` / `v1.0` | Rilis yang sudah OK |
 | `v1.0_dev` | Fitur & perbaikan bug yang sedang diuji; setiap push yang lolos semua unit test otomatis di-build dan di-deploy ke pre-release **dev-latest** |
-| `v1.1` | Rilis berikutnya dari `v1.0_dev` (tag `v1.1.0`, `v1.1.1`, `v1.2.0`) |
+| `v1.1` | Rilis berikutnya dari `v1.0_dev` (tag `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`) |
 
 Jika ada unit test yang gagal, GitHub Actions membatalkan build dan deploy sehingga versi Live tetap aman. Detail dan bukti pengujian: [Dokumentasi P11](docs/Dokumentasi_P11_Branching_CICD.md).
 

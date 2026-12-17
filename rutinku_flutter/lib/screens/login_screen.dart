@@ -100,23 +100,23 @@ class _LoginScreenState extends State<LoginScreen> {
                           builder: (_) => const LogViewerScreen(),
                         ),
                       ),
+                      // Logo RutinKu (sama dengan ikon aplikasi di HP).
                       child: Container(
-                        padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: AppColors.navy,
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(26),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.navy.withValues(alpha: 0.25),
+                              color: AppColors.navy.withValues(alpha: 0.18),
                               blurRadius: 20,
                               offset: const Offset(0, 8),
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.task_alt_rounded,
-                          size: 44,
-                          color: AppColors.lime,
+                        child: Image.asset(
+                          'assets/images/rutinku_icon.png',
+                          width: 112,
+                          height: 112,
+                          semanticLabel: 'Logo RutinKu',
                         ),
                       ),
                     ),
