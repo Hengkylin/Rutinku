@@ -4,7 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/habit_model.dart';
-import 'habit_repository.dart';
+import 'habit_repository.dart';
+import '../services/session_policy.dart';
 
 /// Repository Cloud Sync berbasis Supabase dengan strategi "Cloud Save JSONB".
 ///
@@ -34,8 +35,14 @@ class SyncRepository {
   /// Email pengguna aktif, ditampilkan di SyncScreen.
   String? get currentUserEmail => currentUser?.email;
 
-  /// Keluar dari akun Supabase.
-  Future<void> signOut() => _supabase.auth.signOut();
+  /// Keluar dari akun Supabase dan bersihkan catatan sesi ([SessionPolicy]).
+  Future<void> signOut() async {
+    try {
+      await _supabase.auth.signOut();
+    } finally {
+      await SessionPolicy.clear();
+    }
+  }
 
   User _requireUser() {
     final user = currentUser;

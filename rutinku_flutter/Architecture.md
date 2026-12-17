@@ -224,6 +224,7 @@ rutinku_flutter/
 │   ├── services/                         # Layanan eksternal, sistem perangkat, & logika statistik
 │   │   ├── app_logger.dart               # AppLogger: log ke logcat + file berotasi, penangkap error tak tertangkap
 │   │   ├── secure_session_storage.dart   # Sesi login Supabase terenkripsi (Keystore) + migrasi dari SharedPreferences
+│   │   ├── session_policy.dart           # Batas umur sesi/token: logout otomatis 7 hari setelah login
 │   │   ├── analytics_service.dart        # AnalyticsService: statistik kebiasaan (konsistensi, hari terlewat, komparasi mingguan)
 │   │   ├── auth_service.dart             # Pembungkus Supabase Auth (login, register, resetPassword, verifyRecoveryCode, updatePassword, pesan error)
 │   │   └── notification_service.dart     # Singleton flutter_local_notifications & konfigurasi timezone
@@ -270,13 +271,14 @@ rutinku_flutter/
 ├── android/app/src/main/AndroidManifest.xml  # intent-filter deep link io.supabase.rutinku://login-callback/ (link verifikasi)
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (362 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (371 Unit & Widget Test)
 │   ├── app_logger_test.dart              # Unit test AppLogger (format, file, rotasi, stack trace, log Supabase, sensor level & email)
 │   ├── log_viewer_screen_test.dart       # Widget test Log Aplikasi (tampil, salin, muat ulang, hapus dengan konfirmasi)
 │   ├── analytics_service_test.dart       # Unit test AnalyticsService (data mock, tanggal acuan tetap, hitungan matematis)
 │   ├── analytics_screen_test.dart        # Widget test layar Analitik (empty state, kartu, grafik, warna selisih)
 │   ├── auth_service_test.dart            # Unit test AuthService (resetPassword, verifyRecoveryCode, updatePassword, pesan error) dengan mock GoTrueClient
 │   ├── auth_screens_test.dart            # Widget test Lupa Password→Masukkan Kode→Password Baru, dialog verifikasi, & listener error auth
+│   ├── session_policy_test.dart          # Batas umur sesi: logout otomatis setelah 7 hari (cold start & resume)
 │   ├── refactor_guard_test.dart          # P9: penjaga anti-duplikasi & pemisahan tanggung jawab (membaca kode di lib/)
 │   ├── ux_review_test.dart               # P8: layout adaptif, keyboard-safe, aksesibilitas (tap target 48dp, label), feedback aksi, sapaan Dashboard
 │   ├── advanced_features_test.dart       # P7: kamera (tersimpan/batal/izin ditolak/gagal) & status izin notifikasi

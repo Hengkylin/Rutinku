@@ -1,21 +1,118 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 import '../notifiers/auto_sync_notifier.dart';
+import '../notifiers/today_notifier.dart';
+import '../services/app_logger.dart';
+import '../services/auth_service.dart';
+import '../services/session_policy.dart';
+import '../widgets/app_snackbar.dart';
 import 'analytics_screen.dart';
 import 'calendar_screen.dart';
 import 'dashboard_screen.dart';
+import 'login_screen.dart';
 import 'profile_screen.dart';
 import '../theme/app_colors.dart';
 
 final bottomNavIndexProvider = StateProvider<int>((ref) => 0);
 
-class MainScreen extends ConsumerWidget {
-  const MainScreen({super.key});
+class MainScreen extends ConsumerStatefulWidget {
+  const MainScreen({super.key, this.authService});
+
+  /// Override opsional (mis. mock saat pengujian).
+  final AuthService? authService;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends ConsumerState<MainScreen>
+    with WidgetsBindingObserver {
+  static final _log = AppLogger.get('sesi');
+
+  late final AuthService _auth = widget.authService ?? AuthService();
+
+  /// Membangunkan pemeriksaan tepat saat sesi berakhir (aplikasi terbuka).
+  Timer? _expiryTimer;
+  bool _expiring = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Diperiksa saat aplikasi dibuka (cold start) ...
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkSession());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _expiryTimer?.cancel();
+    super.dispose();
+  }
+
+  // ... dan setiap kali aplikasi kembali dari latar belakang.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkSession();
+  }
+
+  bool get _loggedIn {
+    try {
+      return _auth.currentUser != null;
+    } catch (_) {
+      return false; // Supabase belum diinisialisasi (mis. saat pengujian).
+    }
+  }
+
+  /// Batas umur sesi (token): lewat [SessionPolicy.maxAge] sejak login →
+  /// logout otomatis. Sesi lama yang belum punya catatan (login sebelum
+  /// fitur ini ada) mulai dihitung sekarang.
+  Future<void> _checkSession() async {
+    if (!mounted || _expiring || !_loggedIn) return;
+    final now = ref.read(clockProvider)();
+    var startedAt = await SessionPolicy.startedAt();
+    if (startedAt == null) {
+      await SessionPolicy.markStarted(now);
+      startedAt = now;
+    }
+    if (!mounted) return;
+    if (SessionPolicy.isExpired(startedAt, now)) {
+      await _expire();
+      return;
+    }
+    _expiryTimer?.cancel();
+    _expiryTimer = Timer(
+      SessionPolicy.expiresAt(startedAt).difference(now),
+      _checkSession,
+    );
+  }
+
+  Future<void> _expire() async {
+    _expiring = true;
+    _log.info('Sesi kedaluwarsa (${SessionPolicy.describeMaxAge()}), logout otomatis');
+    // Sama seperti logout manual: kirim perubahan tertunda & simpan data
+    // lokal milik akun ini sebelum token dihapus.
+    await ref.read(autoSyncProvider.notifier).prepareLogout();
+    try {
+      await _auth.logout();
+    } catch (e, s) {
+      // Mis. offline: token lokal tetap dihapus oleh Supabase.
+      _log.warning('Logout otomatis: gagal menghubungi server', e, s);
+    }
+    if (!mounted) return;
+    showAppSnackBar(context, SessionPolicy.expiredMessage, isError: true);
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final currentIndex = ref.watch(bottomNavIndexProvider);
     // Sinkron otomatis ke Supabase aktif selama pengguna login (MainScreen).
     ref.watch(autoSyncProvider);
