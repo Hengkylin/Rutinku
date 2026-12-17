@@ -120,7 +120,8 @@ void main() {
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final notifications = MockNotificationService();
-    when(() => notifications.requestPermission()).thenAnswer((_) async {});
+    when(() => notifications.requestPermission())
+        .thenAnswer((_) async => true);
 
     await tester.pumpWidget(
         app(ReminderScreen(notificationService: notifications)));

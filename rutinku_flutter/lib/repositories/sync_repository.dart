@@ -4,7 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/habit_model.dart';
-import 'habit_repository.dart';
+import 'habit_repository.dart';
+import '../services/session_policy.dart';
 
 /// Repository Cloud Sync berbasis Supabase dengan strategi "Cloud Save JSONB".
 ///
@@ -25,11 +26,23 @@ class SyncRepository {
   /// Pengguna yang sedang login (null jika belum login).
   User? get currentUser => _supabase.auth.currentUser;
 
+  /// `true` jika ada pengguna yang login (dipakai sinkron otomatis).
+  bool get isLoggedIn => currentUser != null;
+
+  /// ID pengguna aktif; dipakai untuk menandai pemilik data lokal.
+  String? get currentUserId => currentUser?.id;
+
   /// Email pengguna aktif, ditampilkan di SyncScreen.
   String? get currentUserEmail => currentUser?.email;
 
-  /// Keluar dari akun Supabase.
-  Future<void> signOut() => _supabase.auth.signOut();
+  /// Keluar dari akun Supabase dan bersihkan catatan sesi ([SessionPolicy]).
+  Future<void> signOut() async {
+    try {
+      await _supabase.auth.signOut();
+    } finally {
+      await SessionPolicy.clear();
+    }
+  }
 
   User _requireUser() {
     final user = currentUser;
@@ -63,7 +76,7 @@ class SyncRepository {
   /// Mengembalikan list kosong jika user belum pernah mem-backup.
   Future<List<HabitModel>> fetchHabitsFromCloud() async {
     final jsonString = await _fetchRemoteHabitsString();
-    return jsonString == null ? [] : _parseHabits(jsonString);
+    return jsonString == null ? [] : parseHabits(jsonString);
   }
 
   /// RESTORE: mengambil data dari cloud lalu MENIMPA string JSON kebiasaan di
@@ -72,7 +85,7 @@ class SyncRepository {
     final jsonString = await _fetchRemoteHabitsString();
     if (jsonString == null) return [];
 
-    final habits = _parseHabits(jsonString); // validasi sebelum menimpa
+    final habits = parseHabits(jsonString); // validasi sebelum menimpa
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(HabitRepository.storageKey, jsonString);
     return habits;
@@ -88,6 +101,13 @@ class SyncRepository {
         .select()
         .eq('user_id', user.id)
         .maybeSingle();
+    return habitsStringFromRow(row);
+  }
+
+  /// Mengambil string JSON `sync_data.habits` dari satu baris tabel
+  /// `user_data` (`null` = belum pernah backup). Dipisah dari request agar
+  /// bisa diuji tanpa server. Melempar [FormatException] jika formatnya rusak.
+  static String? habitsStringFromRow(Map<String, dynamic>? row) {
     if (row == null) return null;
 
     final syncData = row['sync_data'];
@@ -103,7 +123,10 @@ class SyncRepository {
     throw const FormatException('Format habits di cloud tidak valid');
   }
 
-  List<HabitModel> _parseHabits(String jsonString) {
+  /// Mengubah string JSON daftar kebiasaan menjadi [HabitModel].
+  /// Melempar [FormatException] jika JSON rusak atau bukan list, dan
+  /// [TypeError] jika isi item tidak sesuai model.
+  static List<HabitModel> parseHabits(String jsonString) {
     if (jsonString.trim().isEmpty) return [];
     final dynamic decoded = jsonDecode(jsonString);
     if (decoded is! List) {

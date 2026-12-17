@@ -7,7 +7,9 @@ import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/primary_button.dart';
 import 'verify_reset_code_screen.dart';
+import '../theme/app_colors.dart';
 
 /// Halaman Lupa Password: mengirim kode reset 6 digit ke email via Supabase
 /// Auth, lalu membuka layar Masukkan Kode.
@@ -21,7 +23,6 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  static const _navy = Color(0xFF1E293B);
 
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
@@ -74,10 +75,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF8FAFC),
-        foregroundColor: _navy,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.navy,
         elevation: 0,
         leading: IconButton(
           key: const Key('forgot_password_back_button'),
@@ -90,13 +91,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: _navy,
+            color: AppColors.navy,
           ),
         ),
       ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -147,37 +149,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             validator: Validators.validateEmail,
                           ),
                           const SizedBox(height: 24),
-                          ElevatedButton(
+                          PrimaryButton(
                             key: const Key('forgot_password_submit_button'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _navy,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 0,
-                            ),
-                            onPressed:
-                                _isLoading ? null : _handleSendResetCode,
-                            child: _isLoading
-                                ? const SizedBox(
-                                    width: 20,
-                                    height: 20,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2.4,
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                        Colors.white,
-                                      ),
-                                    ),
-                                  )
-                                : const Text(
-                                    'Kirim Kode Reset',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
+                            text: 'Kirim Kode Reset',
+                            isLoading: _isLoading,
+                            onPressed: _isLoading ? null : _handleSendResetCode,
                           ),
                         ],
                       ),

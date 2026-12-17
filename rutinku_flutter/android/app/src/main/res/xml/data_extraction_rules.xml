@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- P12 (keamanan): data RutinKu tidak boleh ikut backup cloud Android maupun
+     pindah data ke HP lain (Android 12+). Isinya sesi login, data rutinitas,
+     catatan mood, foto momen, dan log. Data dipulihkan lewat login + Cloud
+     Sync, bukan lewat backup sistem. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="external" path="." />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
+
 /// Gaya input seragam untuk semua layar autentikasi (Login, Register,
 /// Lupa Password, Password Baru).
 InputDecoration authInputDecoration(
@@ -7,7 +9,7 @@ InputDecoration authInputDecoration(
   IconData icon, {
   Widget? suffix,
 }) {
-  const navy = Color(0xFF1E293B);
+  const navy = AppColors.navy;
   OutlineInputBorder border(BorderSide side) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: side,
@@ -15,10 +17,10 @@ InputDecoration authInputDecoration(
 
   return InputDecoration(
     labelText: label,
-    prefixIcon: Icon(icon, color: const Color(0xFF64748B)),
+    prefixIcon: Icon(icon, color: AppColors.slate500),
     suffixIcon: suffix,
     filled: true,
-    fillColor: const Color(0xFFF1F5F9),
+    fillColor: AppColors.slate100,
     border: border(BorderSide.none),
     focusedBorder: border(const BorderSide(color: navy, width: 1.6)),
     errorBorder: border(BorderSide(color: Colors.red.shade400)),

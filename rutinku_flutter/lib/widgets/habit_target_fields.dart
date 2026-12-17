@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../utils/validators.dart';
+import '../theme/app_colors.dart';
 
 /// Input "Target Harian" (angka, default 1) dan "Satuan" (opsional) untuk
 /// Progressive Habit. Dipakai bersama oleh form tambah & edit kebiasaan.
@@ -24,7 +25,7 @@ class HabitTargetFields extends StatelessWidget {
   static const _labelStyle = TextStyle(
     fontSize: 13,
     fontWeight: FontWeight.w600,
-    color: Color(0xFF334155),
+    color: AppColors.slate700,
   );
 
   @override

@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_logger.dart';
+import 'session_policy.dart';
 
 /// Pembungkus tipis untuk Supabase Auth (`GoTrueClient`).
 /// [client] dapat diinjeksi (mis. mock saat pengujian); default memakai
@@ -81,11 +82,17 @@ class AuthService {
   /// Perubahan status auth dari Supabase (signedIn, passwordRecovery, dst.).
   Stream<AuthState> get onAuthStateChange => _auth.onAuthStateChange;
 
-  Future<AuthResponse> login(String email, String password) {
-    return _traced(
+  /// Login; jika berhasil, awal sesi dicatat untuk batas umur sesi
+  /// ([SessionPolicy], logout otomatis setelah 7 hari).
+  Future<AuthResponse> login(String email, String password) async {
+    final response = await _traced(
       'Login ${AppLogger.maskEmail(email)}',
       () => _auth.signInWithPassword(email: email, password: password),
     );
+    if (response.session != null) {
+      await SessionPolicy.markStarted(DateTime.now());
+    }
+    return response;
   }
 
   Future<AuthResponse> register(String email, String password) {
@@ -107,11 +114,12 @@ class AuthService {
 
   /// Memverifikasi kode reset dari email. Jika benar, Supabase membuat sesi
   /// recovery (pengguna login) sehingga password baru bisa disimpan.
-  Future<void> verifyRecoveryCode(String email, String code) {
-    return _traced(
+  Future<void> verifyRecoveryCode(String email, String code) async {
+    await _traced(
       'Verifikasi kode reset ${AppLogger.maskEmail(email)}',
       () => _auth.verifyOTP(email: email, token: code, type: OtpType.recovery),
     );
+    await SessionPolicy.markStarted(DateTime.now());
   }
 
   /// Mengganti password pengguna yang sedang login (termasuk sesi recovery
@@ -123,7 +131,14 @@ class AuthService {
     );
   }
 
-  Future<void> logout() => _traced('Logout', () => _auth.signOut());
+  /// Logout: token dihapus dari perangkat dan catatan sesi dibersihkan.
+  Future<void> logout() async {
+    try {
+      await _traced('Logout', () => _auth.signOut());
+    } finally {
+      await SessionPolicy.clear();
+    }
+  }
 
   /// Menjalankan [run] dan mencatat hasilnya. Error selalu berupa Future
   /// yang gagal (bukan throw sinkron) lalu diteruskan ke pemanggil.

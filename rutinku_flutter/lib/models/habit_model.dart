@@ -221,6 +221,28 @@ class HabitModel {
     return copyWith(records: updatedRecords);
   }
 
+  /// Mengembalikan salinan habit dengan progres tanggal [date] berkurang 1,
+  /// untuk mengoreksi tombol [+] yang tertekan tidak sengaja. Progres tidak
+  /// pernah di bawah 0; jika turun di bawah target, status 'completed'
+  /// kembali menjadi 'pending' (streak & pengingat ikut menyesuaikan).
+  /// Tanpa progres pada tanggal itu, habit dikembalikan apa adanya
+  /// (`identical`). Dipakai bersama oleh notifier dan repository.
+  HabitModel decrementProgress(DateTime date) {
+    final dateStr = _dateKey(date);
+    final index = records.indexWhere((r) => r.date == dateStr);
+    if (index == -1 || records[index].currentValue <= 0) return this;
+
+    var record = records[index].copyWith(
+      currentValue: records[index].currentValue - 1,
+    );
+    if (record.currentValue < targetValue && record.status == 'completed') {
+      record = record.copyWith(status: 'pending');
+    }
+    final updatedRecords = List<HabitRecord>.from(records);
+    updatedRecords[index] = record;
+    return copyWith(records: updatedRecords);
+  }
+
   /// Mengembalikan salinan habit dengan status check-in tanggal [date]
   /// dibalik (completed <-> pending) via `copyWith`, sehingga `currentValue`,
   /// mood, catatan, dan foto tetap utuh.

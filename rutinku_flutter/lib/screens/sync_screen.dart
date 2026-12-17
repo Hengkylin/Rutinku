@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/habit_model.dart';
+import '../notifiers/auto_sync_notifier.dart';
 import '../notifiers/sync_notifier.dart';
 import '../notifiers/today_notifier.dart';
+import '../widgets/app_snackbar.dart';
 import 'login_screen.dart';
+import '../theme/app_colors.dart';
 
 class SyncScreen extends ConsumerStatefulWidget {
   const SyncScreen({super.key});
@@ -32,6 +37,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     try {
       final success = await ref.read(syncNotifierProvider.notifier).backupData();
       backedUp = success;
+      if (success) {
+        unawaited(ref.read(autoSyncProvider.notifier).recordManualSync());
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -105,6 +113,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     setState(() => _isRestoring = true);
     try {
       final count = await ref.read(syncNotifierProvider.notifier).restoreData();
+      unawaited(ref.read(autoSyncProvider.notifier).recordManualSync());
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -133,6 +142,9 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
 
   Future<void> _handleLogout() async {
     try {
+      // Kirim perubahan tertunda & simpan data lokal untuk akun ini, agar
+      // akun berikutnya tidak melihat rutinitas akun ini.
+      await ref.read(autoSyncProvider.notifier).prepareLogout();
       await ref.read(syncRepositoryProvider).signOut();
     } catch (e) {
       if (!mounted) return;
@@ -163,7 +175,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.account_circle_rounded, color: Color(0xFF1E293B), size: 28),
+          const Icon(Icons.account_circle_rounded, color: AppColors.navy, size: 28),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -179,7 +191,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
+                    color: AppColors.navy,
                   ),
                 ),
               ],
@@ -228,7 +240,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF1E293B),
+                backgroundColor: AppColors.navy,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -242,13 +254,137 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
     );
   }
 
+  static String _formatTime(DateTime t) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(t.day)}/${two(t.month)} ${two(t.hour)}:${two(t.minute)}';
+  }
+
+  /// Kartu status sinkron otomatis + sakelar on/off + "Sinkronkan sekarang".
+  Widget _buildAutoSyncCard() {
+    final sync = ref.watch(autoSyncProvider);
+    final last = sync.lastSyncedAt;
+    final (IconData icon, Color color, String text) = switch (sync.status) {
+      AutoSyncStatus.notLoggedIn => (
+          Icons.cloud_off_outlined,
+          AppColors.slate400,
+          'Login untuk menyinkronkan data',
+        ),
+      AutoSyncStatus.off => (
+          Icons.cloud_off_outlined,
+          AppColors.slate400,
+          'Mati · gunakan Backup / Restore manual',
+        ),
+      AutoSyncStatus.pending => (
+          Icons.schedule,
+          const Color(0xFFF59E0B),
+          'Perubahan menunggu untuk dikirim…',
+        ),
+      AutoSyncStatus.syncing => (
+          Icons.sync,
+          const Color(0xFFF59E0B),
+          'Sedang menyinkronkan…',
+        ),
+      AutoSyncStatus.synced => (
+          Icons.cloud_done_outlined,
+          const Color(0xFF22C55E),
+          last == null ? 'Aktif' : 'Aktif · terakhir ${_formatTime(last)}',
+        ),
+      AutoSyncStatus.error => (
+          Icons.cloud_off_outlined,
+          const Color(0xFFEF4444),
+          'Gagal terhubung, akan dicoba lagi otomatis',
+        ),
+      AutoSyncStatus.conflict => (
+          Icons.warning_amber_rounded,
+          const Color(0xFFEF4444),
+          'Perlu dipilih: data HP dan cloud berbeda',
+        ),
+    };
+    final canSyncNow = sync.enabled &&
+        (sync.status == AutoSyncStatus.synced ||
+            sync.status == AutoSyncStatus.pending ||
+            sync.status == AutoSyncStatus.error);
+
+    return Container(
+      key: const Key('auto_sync_card'),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.slate200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Sinkron otomatis',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.navy,
+                      ),
+                    ),
+                    Text(
+                      text,
+                      key: const Key('auto_sync_status_text'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.slate500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                key: const Key('auto_sync_switch'),
+                value: sync.enabled,
+                onChanged: (value) =>
+                    ref.read(autoSyncProvider.notifier).setEnabled(value),
+              ),
+            ],
+          ),
+          if (sync.status == AutoSyncStatus.conflict)
+            const Padding(
+              padding: EdgeInsets.only(top: 6, right: 6, bottom: 6),
+              child: Text(
+                'Data di HP dan di cloud berbeda. Tekan Backup untuk memakai '
+                'data HP, atau Restore untuk memakai data cloud. Setelah itu '
+                'sinkron otomatis berjalan lagi.',
+                key: Key('auto_sync_conflict_text'),
+                style: TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+              ),
+            ),
+          if (canSyncNow)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('auto_sync_now'),
+                icon: const Icon(Icons.sync, size: 18),
+                label: const Text('Sinkronkan sekarang'),
+                onPressed: () =>
+                    ref.read(autoSyncProvider.notifier).syncNow(),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final syncState = ref.watch(syncNotifierProvider);
     final email = ref.watch(syncRepositoryProvider).currentUserEmail;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           'Cloud Sync',
@@ -258,7 +394,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
             fontSize: 20,
           ),
         ),
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: AppColors.navy,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
@@ -279,6 +415,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
       body: Column(
         children: [
           _buildAccountBanner(email),
+          _buildAutoSyncCard(),
           Expanded(
             child: syncState.when(
               data: (habits) {
@@ -318,7 +455,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               ],
             ),
             child: const CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF1E293B)),
+              valueColor: AlwaysStoppedAnimation<Color>(AppColors.navy),
               strokeWidth: 3.5,
             ),
           ),
@@ -328,7 +465,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF1E293B),
+              color: AppColors.navy,
             ),
           ),
           const SizedBox(height: 6),
@@ -342,9 +479,22 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
   }
 
   // --- 2. STATE ERROR ---
+  /// Isi di tengah, tetapi bisa digulir bila layar pendek (kartu sinkron
+  /// otomatis di atas memakan tempat) agar tidak overflow.
+  Widget _scrollableCenter(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+
   Widget _buildErrorState(Object error) {
-    return Center(
-      child: Padding(
+    return _scrollableCenter(
+      Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -367,12 +517,12 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
+                color: AppColors.navy,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              error.toString(),
+              errorText(error),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -388,7 +538,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1E293B),
+                backgroundColor: AppColors.navy,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -408,8 +558,8 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
 
   // --- 3. STATE EMPTY ---
   Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
+    return _scrollableCenter(
+      Padding(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -432,7 +582,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF1E293B),
+                color: AppColors.navy,
               ),
             ),
             const SizedBox(height: 8),
@@ -450,8 +600,8 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
               icon: const Icon(Icons.sync_rounded),
               label: const Text('Tarik Ulang Data'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF1E293B),
-                side: const BorderSide(color: Color(0xFF1E293B)),
+                foregroundColor: AppColors.navy,
+                side: const BorderSide(color: AppColors.navy),
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -496,7 +646,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD9F99D).withValues(alpha: 0.4),
+                      color: AppColors.lime.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
@@ -515,7 +665,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E293B),
+                            color: AppColors.navy,
                           ),
                         ),
                         Text(
@@ -544,8 +694,8 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF1E293B),
-                  side: const BorderSide(color: Color(0xFF1E293B)),
+                  foregroundColor: AppColors.navy,
+                  side: const BorderSide(color: AppColors.navy),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -567,7 +717,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF475569),
+                  color: AppColors.slate600,
                   letterSpacing: 0.3,
                 ),
               ),
@@ -615,8 +765,8 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                       height: 38,
                       decoration: BoxDecoration(
                         color: isCompleted
-                            ? const Color(0xFFD9F99D)
-                            : const Color(0xFFF1F5F9),
+                            ? AppColors.lime
+                            : AppColors.slate100,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
@@ -625,7 +775,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                             : Icons.schedule_rounded,
                         color: isCompleted
                             ? const Color(0xFF15803D)
-                            : const Color(0xFF64748B),
+                            : AppColors.slate500,
                         size: 20,
                       ),
                     ),
@@ -639,7 +789,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1E293B),
+                              color: AppColors.navy,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -651,7 +801,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF1F5F9),
+                                  color: AppColors.slate100,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -659,7 +809,7 @@ class _SyncScreenState extends ConsumerState<SyncScreen> {
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,
-                                    color: Color(0xFF475569),
+                                    color: AppColors.slate600,
                                   ),
                                 ),
                               ),

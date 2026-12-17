@@ -147,8 +147,8 @@ Setelah teruji di HP, `v1.0_dev` digabung ke `v1.1` (merge `41db4ce`), versi din
 ![Overflow sebelum perbaikan](gambar_dokumentasi-p11/10-overflow-sebelum-fix.jpg)
 *Gambar 10. Sebelum perbaikan: baris "Tanpa pengingat" overflow 8,8 piksel di kartu rutinitas.*
 
-![Lonceng belum berfungsi](gambar_dokumentasi-p11/11-lonceng-belum-berfungsi.jpg)
-*Gambar 11. Ikon lonceng (dilingkari) belum memiliki aksi.*
+![Lonceng belum berfungsi](gambar_dokumentasi-p11/11-lonceng-belum-berfungsi.jpeg)
+*Gambar 11. Posisi ikon lonceng di kanan atas Dashboard. Sebelum perbaikan v1.1.1, ikon ini belum memiliki aksi.*
 
 ![Login gagal di APK release](gambar_dokumentasi-p11/12-login-gagal-apk-release.jpg)
 *Gambar 12. APK release gagal login karena izin INTERNET tidak ada di manifest main.*
@@ -159,8 +159,8 @@ Setelah teruji di HP, `v1.0_dev` digabung ke `v1.1` (merge `41db4ce`), versi din
 ![Run #21 222 tes](gambar_dokumentasi-p11/14-run21-222-tes.png)
 *Gambar 14. Run #21 (izin INTERNET): 222/222 lulus dan Deploy Live hijau.*
 
-![Login berhasil tanpa overflow](gambar_dokumentasi-p11/15-login-berhasil-tanpa-overflow.jpg)
-*Gambar 15. APK dev-latest di HP: login berhasil, "Tanpa pengingat" turun baris dengan rapi, dan lonceng aktif.*
+![Login berhasil tanpa overflow](gambar_dokumentasi-p11/15-login-berhasil-tanpa-overflow.jpeg)
+*Gambar 15. Aplikasi di HP setelah perbaikan: login berhasil, "Tanpa pengingat" turun baris dengan rapi, dan lonceng aktif.*
 
 ## 10. Kesimpulan
 Semua target P11 tercapai, dan pengujian APK Live menghasilkan hotfix v1.1.1 dengan 222 tes: issue tercatat dan ditutup lewat commit, branch `v1.0` / `v1.0_dev` / `v1.1` terpisah, 206 unit test berjalan otomatis, dan pipeline CI/CD hanya men-deploy build yang lolos semua tes. Demo bug membuktikan bahwa unit test yang gagal memblokir build dan deploy, sehingga kesalahan ditemukan oleh developer, bukan oleh tester atau pengguna.

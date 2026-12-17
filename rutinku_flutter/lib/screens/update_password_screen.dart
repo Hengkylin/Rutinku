@@ -7,6 +7,8 @@ import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/primary_button.dart';
+import '../theme/app_colors.dart';
 
 /// Langkah 3 reset password: membuat password baru. Dibuka oleh
 /// `VerifyResetCodeScreen` setelah kode 6 digit dari email terverifikasi
@@ -21,7 +23,6 @@ class UpdatePasswordScreen extends StatefulWidget {
 }
 
 class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
-  static const _navy = Color(0xFF1E293B);
 
   final _formKey = GlobalKey<FormState>();
   final _passwordController = TextEditingController();
@@ -68,23 +69,24 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF8FAFC),
-        foregroundColor: _navy,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.navy,
         elevation: 0,
         title: const Text(
           'Password Baru',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: _navy,
+            color: AppColors.navy,
           ),
         ),
       ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -189,7 +191,7 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
         suffix: IconButton(
           icon: Icon(
             obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-            color: const Color(0xFF64748B),
+            color: AppColors.slate500,
           ),
           onPressed: onToggle,
         ),
@@ -199,29 +201,11 @@ class _UpdatePasswordScreenState extends State<UpdatePasswordScreen> {
   }
 
   Widget _buildSubmitButton() {
-    return ElevatedButton(
+    return PrimaryButton(
       key: const Key('update_password_submit_button'),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: _navy,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        elevation: 0,
-      ),
+      text: 'Simpan Password',
+      isLoading: _isLoading,
       onPressed: _isLoading ? null : _handleSubmit,
-      child: _isLoading
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2.4,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-              ),
-            )
-          : const Text(
-              'Simpan Password',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
     );
   }
 }
