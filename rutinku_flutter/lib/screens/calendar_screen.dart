@@ -8,6 +8,8 @@ import 'package:table_calendar/table_calendar.dart';
 import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import '../notifiers/today_notifier.dart';
+import '../widgets/app_snackbar.dart';
+import '../theme/app_colors.dart';
 
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
@@ -42,7 +44,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final totalCount = habits.length;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         automaticallyImplyLeading: false,
         title: const Text(
@@ -53,14 +55,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             fontSize: 18,
           ),
         ),
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: AppColors.navy,
         iconTheme: const IconThemeData(color: Colors.white),
         elevation: 0,
       ),
-      body: Column(
-        children: [
-          // Widget Table Calendar
-          Container(
+      // Layout adaptif (P8): layar lebar (tablet / HP landscape) memakai dua
+      // panel — kalender di kiri, agenda di kanan; layar pendek & sempit
+      // memakai tampilan minggu.
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 600;
+          final compact = !wide && constraints.maxHeight < 560;
+          final calendarCard = Container(
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: const BorderRadius.only(
@@ -91,28 +97,31 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   _focusedDay = focusedDay;
                 });
               },
-              calendarFormat: CalendarFormat.month,
+              // Layar pendek & sempit: tampilan minggu agar daftar tetap
+              // terlihat (P8: layout adaptif).
+              calendarFormat:
+                  compact ? CalendarFormat.week : CalendarFormat.month,
               headerStyle: const HeaderStyle(
                 formatButtonVisible: false,
                 titleCentered: true,
                 titleTextStyle: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E293B),
+                  color: AppColors.navy,
                 ),
                 leftChevronIcon: Icon(
                   Icons.chevron_left,
-                  color: Color(0xFF64748B),
+                  color: AppColors.slate500,
                 ),
                 rightChevronIcon: Icon(
                   Icons.chevron_right,
-                  color: Color(0xFF64748B),
+                  color: AppColors.slate500,
                 ),
               ),
               calendarStyle: CalendarStyle(
                 outsideDaysVisible: false,
                 selectedDecoration: const BoxDecoration(
-                  color: Color(0xFF1E293B),
+                  color: AppColors.navy,
                   shape: BoxShape.circle,
                 ),
                 todayDecoration: BoxDecoration(
@@ -131,30 +140,35 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                 markerSize: 6,
               ),
             ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Header Agenda Hari Terpilih
-          Padding(
+          );
+          final dayHeader = Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.event_note, color: Color(0xFF475569), size: 20),
-                    const SizedBox(width: 8),
-                    Text(
-                      DateFormat('dd MMMM yyyy').format(currentSelectedDay),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
+                // Expanded + ellipsis: panel sempit / huruf besar tidak
+                // membuat baris ini overflow (P8).
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.event_note, color: AppColors.slate600, size: 20),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          DateFormat('dd MMMM yyyy').format(currentSelectedDay),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.navy,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 if (totalCount > 0)
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -164,7 +178,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     decoration: BoxDecoration(
                       color: completedCount == totalCount
                           ? const Color(0xFFDCFCE7)
-                          : const Color(0xFFE2E8F0),
+                          : AppColors.slate200,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -172,7 +186,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                       style: TextStyle(
                         color: completedCount == totalCount
                             ? const Color(0xFF15803D)
-                            : const Color(0xFF475569),
+                            : AppColors.slate600,
                         fontWeight: FontWeight.w600,
                         fontSize: 12,
                       ),
@@ -180,13 +194,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   ),
               ],
             ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // Daftar Rutinitas
-          Expanded(
-            child: habitState.when(
+          );
+          final dayList = habitState.when(
               loading: () =>
                   const Center(child: CircularProgressIndicator()),
               error: (err, stack) => Center(
@@ -198,7 +207,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 32),
                       child: Text(
-                        'Terjadi kesalahan: $err',
+                        'Terjadi kesalahan: ${errorText(err)}',
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -223,13 +232,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: const BoxDecoration(
-                              color: Color(0xFFE2E8F0),
+                              color: AppColors.slate200,
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
                               Icons.event_busy_rounded,
                               size: 40,
-                              color: Color(0xFF64748B),
+                              color: AppColors.slate500,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -238,7 +247,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF1E293B),
+                              color: AppColors.navy,
                             ),
                           ),
                           const SizedBox(height: 6),
@@ -274,22 +283,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                         borderRadius: BorderRadius.circular(16),
                         side: BorderSide(
                           color: isCompleted
-                              ? const Color(0xFFD9F99D)
+                              ? AppColors.lime
                               : Colors.grey.shade200,
                           width: 1.5,
                         ),
                       ),
                       child: ListTile(
                         onTap: () {
-                          ref
-                              .read(habitNotifierProvider.notifier)
-                              .toggleCheckIn(habit.id, currentSelectedDay);
+                          _toggle(habit, currentSelectedDay);
                         },
                         leading: GestureDetector(
                           onTap: () {
-                            ref
-                                .read(habitNotifierProvider.notifier)
-                                .toggleCheckIn(habit.id, currentSelectedDay);
+                            _toggle(habit, currentSelectedDay);
                           },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
@@ -297,8 +302,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             height: 36,
                             decoration: BoxDecoration(
                               color: isCompleted
-                                  ? const Color(0xFFD9F99D)
-                                  : const Color(0xFFF1F5F9),
+                                  ? AppColors.lime
+                                  : AppColors.slate100,
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
@@ -307,7 +312,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                                   : Icons.circle_outlined,
                               color: isCompleted
                                   ? const Color(0xFF15803D)
-                                  : const Color(0xFF94A3B8),
+                                  : AppColors.slate400,
                               size: 20,
                             ),
                           ),
@@ -319,7 +324,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                             fontWeight: FontWeight.w600,
                             color: isCompleted
                                 ? Colors.grey.shade400
-                                : const Color(0xFF1E293B),
+                                : AppColors.navy,
                             decoration: isCompleted
                                 ? TextDecoration.lineThrough
                                 : null,
@@ -412,11 +417,52 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   },
                 );
               },
-            ),
-          ),
-        ],
+            );
+
+          if (wide) {
+            return Row(
+              key: const Key('calendar_two_pane'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: (constraints.maxWidth * 0.5).clamp(300.0, 460.0),
+                  child: SingleChildScrollView(child: calendarCard),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 16),
+                      dayHeader,
+                      const SizedBox(height: 12),
+                      Expanded(child: dayList),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
+          return Column(
+            children: [
+              calendarCard,
+              const SizedBox(height: 16),
+              dayHeader,
+              const SizedBox(height: 12),
+              Expanded(child: dayList),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  /// Check-in dari kalender; kegagalan ditampilkan, tidak diam (P8).
+  Future<void> _toggle(HabitModel habit, DateTime day) async {
+    try {
+      await ref.read(habitNotifierProvider.notifier).toggleCheckIn(habit.id, day);
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, errorText(e), isError: true);
+    }
   }
 
   void _showMomentPhotoDialog(
@@ -443,12 +489,12 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   horizontal: 20,
                   vertical: 14,
                 ),
-                color: const Color(0xFF1E293B),
+                color: AppColors.navy,
                 child: Row(
                   children: [
                     const Icon(
                       Icons.photo_library,
-                      color: Color(0xFFD9F99D),
+                      color: AppColors.lime,
                       size: 20,
                     ),
                     const SizedBox(width: 10),
@@ -536,7 +582,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   child: ElevatedButton.icon(
                     onPressed: () => Navigator.pop(dialogContext),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E293B),
+                      backgroundColor: AppColors.navy,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

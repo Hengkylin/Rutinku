@@ -6,6 +6,7 @@ import '../notifiers/habit_notifier.dart';
 import '../notifiers/today_notifier.dart';
 import 'app_snackbar.dart';
 import 'edit_habit_bottom_sheet.dart';
+import '../theme/app_colors.dart';
 
 class HabitCard extends ConsumerWidget {
   final HabitModel habit;
@@ -64,6 +65,8 @@ class HabitCard extends ConsumerWidget {
     final isSkipped = status == 'skipped';
     final isRest = status == 'rest';
     final todayMood = todayRecord?.mood;
+    // Rutinitas berjadwal (mis. Sen/Rab/Jum) yang tidak dijadwalkan hari ini.
+    final isOffToday = !habit.isScheduledOn(today) && !isCompleted;
 
     // Tampilkan jam pengingat yang benar-benar dijadwalkan (issue #9).
     // Tanpa pengingat, jangan tampilkan jam palsu agar pengguna tidak
@@ -75,11 +78,11 @@ class HabitCard extends ConsumerWidget {
     Color cardBgColor = Colors.white;
     Color cardBorderColor = Colors.grey.shade200;
     if (isRest) {
-      cardBgColor = const Color(0xFFF8FAFC);
+      cardBgColor = AppColors.background;
       cardBorderColor = const Color(0xFFCBD5E1);
-    } else if (isSkipped) {
-      cardBgColor = const Color(0xFFF8FAFC);
-      cardBorderColor = const Color(0xFFE2E8F0);
+    } else if (isSkipped || isOffToday) {
+      cardBgColor = AppColors.background;
+      cardBorderColor = AppColors.slate200;
     }
 
     return GestureDetector(
@@ -100,19 +103,20 @@ class HabitCard extends ConsumerWidget {
               height: 52,
               decoration: BoxDecoration(
                 color: isRest
-                    ? const Color(0xFFE2E8F0)
+                    ? AppColors.slate200
                     : _getIconBackgroundColor(habit.title),
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Icon(
                 isRest ? Icons.hotel_outlined : _getIconData(habit.title),
                 color: isRest
-                    ? const Color(0xFF64748B)
+                    ? AppColors.slate500
                     : _getIconColor(habit.title),
                 size: 26,
               ),
             ),
-            const SizedBox(width: 16),
+            // 12 (sebelumnya 16): memberi ruang tombol check-in 48dp.
+            const SizedBox(width: 12),
 
             // 2. Teks Judul dan Informasi
             Expanded(
@@ -154,7 +158,7 @@ class HabitCard extends ConsumerWidget {
                             fontWeight: FontWeight.w600,
                             color: isCompleted || isSkipped || isRest
                                 ? Colors.grey.shade500
-                                : const Color(0xFF334155),
+                                : AppColors.slate700,
                             decoration: (isCompleted || isSkipped)
                                 ? TextDecoration.lineThrough
                                 : null,
@@ -171,7 +175,7 @@ class HabitCard extends ConsumerWidget {
                             vertical: 1.5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE2E8F0),
+                            color: AppColors.slate200,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Text(
@@ -179,7 +183,7 @@ class HabitCard extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF475569),
+                              color: AppColors.slate600,
                             ),
                           ),
                         ),
@@ -271,6 +275,46 @@ class HabitCard extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      if (!habit.isDaily)
+                        Container(
+                          key: Key('habit_schedule_${habit.id}'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFDBEAFE),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.event_repeat,
+                                size: 12,
+                                color: Color(0xFF2563EB),
+                              ),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  isOffToday
+                                      ? 'Libur hari ini · ${habit.scheduleLabel}'
+                                      : habit.scheduleLabel,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF2563EB),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (streakCount > 0) ...[
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -332,28 +376,15 @@ class HabitCard extends ConsumerWidget {
 
             // Tombol Ikon Pensil (Edit)
             IconButton(
+              key: Key('habit_edit_${habit.id}'),
+              tooltip: 'Edit rutinitas',
               icon: Icon(
                 Icons.edit,
                 color: Colors.grey.shade400,
                 size: 20,
               ),
               onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.white,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(24),
-                    ),
-                  ),
-                  builder: (context) => Padding(
-                    padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewInsets.bottom,
-                    ),
-                    child: EditHabitBottomSheet(habit: habit),
-                  ),
-                );
+                EditHabitBottomSheet.show(context, habit);
               },
             ),
 
@@ -361,6 +392,7 @@ class HabitCard extends ConsumerWidget {
             Tooltip(
               message: 'Abadikan Momen',
               child: IconButton(
+                key: Key('habit_camera_${habit.id}'),
                 icon: Icon(
                   todayRecord?.momentImagePath != null
                       ? Icons.camera_alt
@@ -386,18 +418,41 @@ class HabitCard extends ConsumerWidget {
   }
 
   /// Tombol check-in biasa (target harian = 1).
+  /// Area sentuh 48×48 dp (pedoman aksesibilitas Android) dengan lingkaran
+  /// 44 dp di tengah, efek riak saat diketuk, dan label untuk pembaca layar.
   Widget _buildCheckInButton(bool isCompleted, bool isRest, bool isSkipped) {
-    return GestureDetector(
-      onTap: onToggle,
-      child: AnimatedContainer(
+    return Semantics(
+      container: true,
+      button: true,
+      label: isCompleted
+          ? 'Batalkan selesai "${habit.title}"'
+          : 'Tandai "${habit.title}" selesai',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: Key('habit_checkin_${habit.id}'),
+          customBorder: const CircleBorder(),
+          onTap: onToggle,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(child: _checkInCircle(isCompleted, isRest, isSkipped)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _checkInCircle(bool isCompleted, bool isRest, bool isSkipped) {
+    return AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         width: 44,
         height: 44,
         decoration: BoxDecoration(
           color: isCompleted
-              ? const Color(0xFFD9F99D)
+              ? AppColors.lime
               : (isRest
-                  ? const Color(0xFFE2E8F0)
+                  ? AppColors.slate200
                   : (isSkipped
                       ? const Color(0xFFFEE2E2)
                       : Colors.grey.shade100)),
@@ -412,18 +467,19 @@ class HabitCard extends ConsumerWidget {
           color: isCompleted
               ? Colors.black87
               : (isRest
-                  ? const Color(0xFF475569)
+                  ? AppColors.slate600
                   : (isSkipped
                       ? const Color(0xFFDC2626)
                       : Colors.grey.shade400)),
           size: 22,
         ),
-      ),
-    );
+      );
   }
 
   /// Progres angka (mis. "3 / 8 gelas") + tombol [+]. Saat target tercapai,
   /// tombol [+] diganti ikon centang hijau.
+  /// Koreksi salah tekan: ketuk centang hijau, atau tekan lama tombol [+],
+  /// untuk mengurangi progres 1.
   Widget _buildProgressAction(
     BuildContext context,
     WidgetRef ref,
@@ -439,41 +495,67 @@ class HabitCard extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          progressText,
-          key: Key('habit_progress_${habit.id}'),
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: isCompleted ? doneColor : const Color(0xFF475569),
+        // Lebar tetap + scaleDown: satuan panjang / huruf sistem besar
+        // mengecilkan teks, bukan membuat kartu overflow ke kanan (P8).
+        SizedBox(
+          width: 64,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              progressText,
+              key: Key('habit_progress_${habit.id}'),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: isCompleted ? doneColor : AppColors.slate600,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 4),
         if (isCompleted)
-          Container(
-            key: Key('habit_done_${habit.id}'),
-            width: 40,
-            height: 40,
-            decoration: const BoxDecoration(
+          Tooltip(
+            message: 'Ketuk untuk mengurangi 1',
+            child: Material(
               color: doneColor,
-              shape: BoxShape.circle,
+              shape: const CircleBorder(),
+              child: InkWell(
+                key: Key('habit_done_${habit.id}'),
+                customBorder: const CircleBorder(),
+                onTap: () => _decrementProgress(context, ref),
+                child: const SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Icon(Icons.check, color: Colors.white, size: 22),
+                ),
+              ),
             ),
-            child: const Icon(Icons.check, color: Colors.white, size: 22),
           )
         else
-          Material(
+          // Semantics, bukan Tooltip: Tooltip juga memakai tekan lama dan
+          // akan bentrok dengan tekan lama = kurangi progres.
+          Semantics(
+            container: true,
+            button: true,
+            label: 'Tambah progres "${habit.title}"',
+            hint: 'Tekan lama untuk mengurangi',
+            child: Material(
             color: Colors.grey.shade100,
             shape: const CircleBorder(),
             child: InkWell(
               key: Key('habit_increment_${habit.id}'),
               customBorder: const CircleBorder(),
               onTap: () => _incrementProgress(context, ref),
+              onLongPress: current > 0
+                  ? () => _decrementProgress(context, ref)
+                  : null,
               child: const SizedBox(
-                width: 40,
-                height: 40,
-                child: Icon(Icons.add, color: Color(0xFF1E293B), size: 22),
+                width: 48,
+                height: 48,
+                child: Icon(Icons.add, color: AppColors.navy, size: 22),
               ),
             ),
+          ),
           ),
       ],
     );
@@ -488,11 +570,32 @@ class HabitCard extends ConsumerWidget {
       _showProgressAddedDialog(context);
     } catch (e) {
       if (!context.mounted) return;
+      showAppSnackBar(context, errorText(e), isError: true);
+    }
+  }
+
+  /// Mengurangi progres hari ini 1 (koreksi salah tekan [+]).
+  Future<void> _decrementProgress(BuildContext context, WidgetRef ref) async {
+    final today = ref.read(todayProvider);
+    try {
+      await ref
+          .read(habitNotifierProvider.notifier)
+          .decrementHabitProgress(habit.id, today);
+      if (!context.mounted) return;
+      final updated = ref
+          .read(habitNotifierProvider)
+          .value
+          ?.where((h) => h.id == habit.id)
+          .firstOrNull;
+      final value = updated?.getRecordOn(today)?.currentValue ?? 0;
+      final unit = habit.unit == null ? '' : ' ${habit.unit}';
       showAppSnackBar(
         context,
-        e.toString().replaceFirst('Exception: ', ''),
-        isError: true,
+        'Progres dikurangi: $value / ${habit.targetValue}$unit',
       );
+    } catch (e) {
+      if (!context.mounted) return;
+      showAppSnackBar(context, errorText(e), isError: true);
     }
   }
 

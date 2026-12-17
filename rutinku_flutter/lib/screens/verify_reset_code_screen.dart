@@ -7,7 +7,9 @@ import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/primary_button.dart';
 import 'update_password_screen.dart';
+import '../theme/app_colors.dart';
 
 /// Langkah 2 reset password: memasukkan kode 6 digit dari email.
 /// Jika kode benar, Supabase membuat sesi recovery dan layar ini diganti
@@ -28,7 +30,6 @@ class VerifyResetCodeScreen extends StatefulWidget {
 }
 
 class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
-  static const _navy = Color(0xFF1E293B);
 
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
@@ -102,23 +103,24 @@ class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF8FAFC),
-        foregroundColor: _navy,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.navy,
         elevation: 0,
         title: const Text(
           'Masukkan Kode',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
-            color: _navy,
+            color: AppColors.navy,
           ),
         ),
       ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
@@ -180,7 +182,7 @@ class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 8,
-                color: _navy,
+                color: AppColors.navy,
               ),
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
@@ -191,31 +193,11 @@ class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
               validator: Validators.validateOtpCode,
             ),
             const SizedBox(height: 24),
-            ElevatedButton(
+            PrimaryButton(
               key: const Key('reset_code_submit_button'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _navy,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                elevation: 0,
-              ),
+              text: 'Verifikasi Kode',
+              isLoading: _isVerifying,
               onPressed: _isBusy ? null : _handleVerify,
-              child: _isVerifying
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : const Text(
-                      'Verifikasi Kode',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                    ),
             ),
           ],
         ),
@@ -227,7 +209,7 @@ class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
     return TextButton(
       key: const Key('reset_code_resend_button'),
       onPressed: _isBusy ? null : _handleResend,
-      style: TextButton.styleFrom(foregroundColor: _navy),
+      style: TextButton.styleFrom(foregroundColor: AppColors.navy),
       child: Text(
         _isResending ? 'Mengirim ulang...' : 'Tidak menerima kode? Kirim ulang kode',
         style: const TextStyle(fontWeight: FontWeight.w600),

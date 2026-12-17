@@ -16,7 +16,8 @@ final syncNotifierProvider =
 class SyncNotifier extends Notifier<AsyncValue<List<HabitModel>>> {
   static final _log = AppLogger.get('sync');
 
-  late final SyncRepository _repository;
+  // Bukan `final`: build() bisa berjalan lagi pada instance yang sama.
+  late SyncRepository _repository;
 
   @override
   AsyncValue<List<HabitModel>> build() {
@@ -55,6 +56,16 @@ class SyncNotifier extends Notifier<AsyncValue<List<HabitModel>>> {
     }
   }
 
+  /// Rutinitas hasil restore harus dijadwalkan ulang pengingatnya (dan alarm
+  /// rutinitas lama dibatalkan). Gagal di sini tidak menggagalkan restore.
+  Future<void> _resyncReminders() async {
+    try {
+      await ref.read(reminderResyncProvider)();
+    } catch (e, s) {
+      _log.warning('Gagal menyusun ulang pengingat setelah restore', e, s);
+    }
+  }
+
   /// Restore: menimpa data lokal dengan data cloud lalu memicu pembaruan
   /// state kebiasaan agar UI Dashboard/Kalender ikut ter-refresh.
   Future<int> restoreData() async {
@@ -62,6 +73,7 @@ class SyncNotifier extends Notifier<AsyncValue<List<HabitModel>>> {
       final habits = await _repository.restoreHabitsFromCloud();
       _log.info('Restore dari cloud: ${habits.length} rutinitas');
       ref.invalidate(habitNotifierProvider);
+      await _resyncReminders();
       state = AsyncData<List<HabitModel>>(habits);
       return habits.length;
     } catch (e, s) {

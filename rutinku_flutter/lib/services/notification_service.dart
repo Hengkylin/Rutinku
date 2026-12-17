@@ -55,7 +55,7 @@ class NotificationService {
     _configureLocalTimeZone();
 
     const AndroidInitializationSettings androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+        AndroidInitializationSettings('@drawable/ic_notification');
 
     const DarwinInitializationSettings iosSettings =
         DarwinInitializationSettings(
@@ -83,7 +83,9 @@ class NotificationService {
   /// Setiap permintaan izin dibungkus try-catch terpisah sehingga penolakan
   /// atau error pada satu izin tidak menghambat izin lain maupun alur utama
   /// aplikasi (tidak pernah melempar exception ke pemanggil).
-  Future<void> requestPermission() async {
+  /// Mengembalikan status izin notifikasi setelah diminta: `true` aktif,
+  /// `false` ditolak, `null` tidak diketahui (mis. bukan Android / tes).
+  Future<bool?> requestPermission() async {
     // 1. Izin notifikasi Android 13+ (POST_NOTIFICATIONS)
     try {
       final androidImplementation = _notificationsPlugin
@@ -119,6 +121,24 @@ class NotificationService {
     } catch (e) {
       // Mengabaikan error pada environment non-iOS/test
       _log.fine('Izin notifikasi iOS dilewati', e);
+    }
+
+    // 4. Status akhir izin notifikasi Android, agar UI bisa memberi tahu
+    //    pengguna jika pengingat tidak akan muncul.
+    try {
+      final enabled = await _notificationsPlugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.areNotificationsEnabled();
+      _log.info('Izin notifikasi: ${switch (enabled) {
+        true => 'aktif',
+        false => 'ditolak',
+        null => 'tidak diketahui',
+      }}');
+      return enabled;
+    } catch (e) {
+      _log.fine('Status izin notifikasi tidak dapat dibaca', e);
+      return null;
     }
   }
 
@@ -187,6 +207,78 @@ class NotificationService {
     } catch (e, s) {
       // Mengabaikan pemanggilan native pada platform yang tidak mendukung (cth. widget test)
       _log.severe('Gagal menjadwalkan pengingat #$id ($hour:$minute)', e, s);
+    }
+  }
+
+  /// Menjadwalkan pengingat MINGGUAN pada [weekday] (1 = Senin ... 7 = Minggu)
+  /// pukul [hour]:[minute], untuk rutinitas yang hanya dijadwalkan pada
+  /// hari tertentu. Jika [weekday] adalah hari ini dan jamnya sudah lewat
+  /// atau [skipToday] (sudah selesai), kemunculan pertama minggu depan.
+  Future<void> scheduleWeeklyReminder({
+    required int id,
+    required String title,
+    required String body,
+    required int weekday,
+    required int hour,
+    required int minute,
+    bool skipToday = false,
+  }) async {
+    try {
+      if (!_isInitialized) {
+        await init();
+      }
+
+      final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
+      final daysAhead = (weekday - now.weekday + 7) % 7;
+      tz.TZDateTime scheduledDate = tz.TZDateTime(
+        tz.local,
+        now.year,
+        now.month,
+        now.day + daysAhead,
+        hour,
+        minute,
+      );
+      if (daysAhead == 0 && (scheduledDate.isBefore(now) || skipToday)) {
+        scheduledDate = tz.TZDateTime(
+          tz.local,
+          now.year,
+          now.month,
+          now.day + 7,
+          hour,
+          minute,
+        );
+      }
+
+      const NotificationDetails notificationDetails = NotificationDetails(
+        android: AndroidNotificationDetails(
+          'habit_daily_reminders',
+          'Pengingat RutinKu',
+          channelDescription:
+              'Notifikasi pengingat harian untuk rutinitas RutinKu',
+          importance: Importance.max,
+          priority: Priority.high,
+        ),
+        iOS: DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      );
+
+      await _notificationsPlugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduledDate,
+        notificationDetails: notificationDetails,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      );
+      _log.info('Pengingat #$id dijadwalkan mingguan (hari $weekday) pukul '
+          '$hour:$minute (berikutnya: $scheduledDate)');
+    } catch (e, s) {
+      _log.severe(
+          'Gagal menjadwalkan pengingat mingguan #$id (hari $weekday)', e, s);
     }
   }
 

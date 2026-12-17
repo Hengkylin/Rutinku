@@ -1,16 +1,46 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rutinku_flutter/notifiers/profile_notifier.dart';
 import 'package:rutinku_flutter/repositories/profile_repository.dart';
+import 'package:rutinku_flutter/services/auth_service.dart';
 import 'package:rutinku_flutter/widgets/profile_form.dart';
 
 /// Repository palsu agar pengujian tidak menembak Supabase sungguhan.
+/// Dipakai juga oleh state_management_test.dart.
 class FakeProfileRepository extends ProfileRepository {
-  FakeProfileRepository({this.error});
+  FakeProfileRepository({
+    this.error,
+    this.profile = const ProfileData(),
+    this.loadError,
+  });
 
+  /// Error saat menyimpan.
   final Object? error;
+
+  /// Profil yang dikembalikan saat memuat.
+  ProfileData profile;
+
+  /// Error saat memuat (diatur ke null untuk mensimulasikan retry berhasil).
+  Object? loadError;
+
+  /// Jika diisi, `fetchProfile` menunggu sampai completer selesai.
+  Completer<void>? loadGate;
+
+  int loadCalls = 0;
   int calls = 0;
   String? savedName;
   String? savedPhone;
+
+  @override
+  Future<ProfileData> fetchProfile() async {
+    loadCalls++;
+    await loadGate?.future;
+    if (loadError != null) throw loadError!;
+    return profile;
+  }
 
   @override
   Future<void> updateProfile(String name, String? phone) async {
@@ -29,12 +59,12 @@ void main() {
     VoidCallback? onSaveSuccess,
   }) {
     return tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ProfileForm(
-              repository: repository,
-              onSaveSuccess: onSaveSuccess,
+      ProviderScope(
+        overrides: [profileRepositoryProvider.overrideWithValue(repository)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProfileForm(onSaveSuccess: onSaveSuccess),
             ),
           ),
         ),
@@ -126,5 +156,25 @@ void main() {
     final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
     expect(snackBar.backgroundColor, Colors.red.shade600);
   });
-}
 
+  group('ProfileRepository.saveErrorMessage', () {
+    test('error jaringan (offline) -> pesan ramah, bukan teks mentah', () {
+      final message = ProfileRepository.saveErrorMessage(Exception(
+        "ClientException with SocketException: Failed host lookup: "
+        "'abc.supabase.co' (OS Error: No address associated with hostname, "
+        'errno = 7), uri=https://abc.supabase.co/rest/v1/users?id=eq.1',
+      ));
+      expect(message,
+          'Gagal menyimpan profil. ${AuthService.networkErrorMessage}');
+      expect(message, isNot(contains('supabase.co')));
+    });
+
+    test('error lain tetap memakai pesannya', () {
+      expect(
+        ProfileRepository.saveErrorMessage(
+            Exception('Gagal memperbarui profil: sesi login tidak ditemukan.')),
+        'Gagal memperbarui profil: sesi login tidak ditemukan.',
+      );
+    });
+  });
+}

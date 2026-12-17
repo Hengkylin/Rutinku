@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../services/app_logger.dart';
 import '../widgets/app_snackbar.dart';
+import '../theme/app_colors.dart';
 
 /// Halaman untuk melihat, menyalin, dan menghapus log aplikasi di perangkat.
 /// Dipakai penguji/pengguna untuk mengirim log ke pengembang saat ada masalah
@@ -22,7 +23,6 @@ class LogViewerScreen extends StatefulWidget {
 }
 
 class _LogViewerScreenState extends State<LogViewerScreen> {
-  static const _navy = Color(0xFF1E293B);
 
   /// Batas baris yang dirender agar layar tetap ringan; tombol Salin tetap
   /// menyalin seluruh log.
@@ -80,13 +80,13 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
           'Log Aplikasi',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
-        backgroundColor: _navy,
+        backgroundColor: AppColors.navy,
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           IconButton(
@@ -113,12 +113,12 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            color: const Color(0xFFE2E8F0),
+            color: AppColors.slate200,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: const Text(
               'Saat melaporkan masalah, tekan ikon salin lalu kirim isinya ke '
               'pengembang. Log tidak berisi password atau kode OTP.',
-              style: TextStyle(fontSize: 12, color: Color(0xFF334155)),
+              style: TextStyle(fontSize: 12, color: AppColors.slate700),
             ),
           ),
           Expanded(
