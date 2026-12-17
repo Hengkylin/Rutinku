@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/habit_model.dart';
@@ -16,6 +17,14 @@ import 'template_screen.dart';
 import 'reminder_screen.dart';
 import 'sync_screen.dart';
 import '../theme/app_colors.dart';
+
+/// Gaya status bar Dashboard: latar transparan (terlihat latar terang
+/// aplikasi) dengan ikon gelap supaya jam, baterai dan sinyal tetap terbaca.
+const dashboardStatusBarStyle = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark, // Android
+  statusBarBrightness: Brightness.light, // iOS
+);
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -552,85 +561,91 @@ class DashboardScreen extends ConsumerWidget {
               );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        // Layout adaptif (P8):
-        // - lebar >= 600 dan pendek (HP landscape) atau lebar >= 840
-        //   (tablet): dua panel, ringkasan di kiri, daftar di kanan;
-        // - pendek tapi sempit (split screen): seluruh layar ikut menggulir;
-        // - selain itu (HP portrait): kolom biasa, lebar maks 720.
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final height = constraints.maxHeight;
-            // Batas tinggi ikut ukuran huruf sistem: huruf besar membuat
-            // header lebih tinggi, jadi layar lebih cepat dianggap "pendek".
-            final shortHeight = MediaQuery.textScalerOf(context).scale(560);
-            final isShort = height < shortHeight;
-            if (width >= 600 && (isShort || width >= 840)) {
-              return Row(
-                key: const Key('dashboard_two_pane'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: width >= 840 ? 380 : 320,
-                    child: SingleChildScrollView(child: header),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [titleRow, Expanded(child: habitList())],
+    // Halaman ini tidak punya AppBar, jadi gaya status bar harus diatur
+    // sendiri. Tanpa ini ikon status bar tetap putih (warisan AppBar navy
+    // di Kalender/Analitik/Milikku) dan hilang di latar terang.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: dashboardStatusBarStyle,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          // Layout adaptif (P8):
+          // - lebar >= 600 dan pendek (HP landscape) atau lebar >= 840
+          //   (tablet): dua panel, ringkasan di kiri, daftar di kanan;
+          // - pendek tapi sempit (split screen): seluruh layar ikut menggulir;
+          // - selain itu (HP portrait): kolom biasa, lebar maks 720.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final height = constraints.maxHeight;
+              // Batas tinggi ikut ukuran huruf sistem: huruf besar membuat
+              // header lebih tinggi, jadi layar lebih cepat dianggap "pendek".
+              final shortHeight = MediaQuery.textScalerOf(context).scale(560);
+              final isShort = height < shortHeight;
+              if (width >= 600 && (isShort || width >= 840)) {
+                return Row(
+                  key: const Key('dashboard_two_pane'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: width >= 840 ? 380 : 320,
+                      child: SingleChildScrollView(child: header),
                     ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [titleRow, Expanded(child: habitList())],
+                      ),
+                    ),
+                  ],
+                );
+              }
+              if (isShort) {
+                return SingleChildScrollView(
+                  key: const Key('dashboard_compact_scroll'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [header, titleRow, habitList(shrinkWrap: true)],
                   ),
-                ],
-              );
-            }
-            if (isShort) {
-              return SingleChildScrollView(
-                key: const Key('dashboard_compact_scroll'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [header, titleRow, habitList(shrinkWrap: true)],
+                );
+              }
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [header, titleRow, Expanded(child: habitList())],
+                  ),
                 ),
               );
-            }
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [header, titleRow, Expanded(child: habitList())],
-                ),
-              ),
-            );
-          },
+            },
+          ),
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        key: const Key('dashboard_add_button'),
-        tooltip: 'Tambah rutinitas',
-        backgroundColor: AppColors.lime,
-        foregroundColor: Colors.black87,
-        onPressed: () async {
-          final result = await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const TemplateScreen()),
-          );
-
-          if (!context.mounted) return;
-
-          if (result is Map) {
-            AddHabitBottomSheet.show(
+        floatingActionButton: FloatingActionButton(
+          key: const Key('dashboard_add_button'),
+          tooltip: 'Tambah rutinitas',
+          backgroundColor: AppColors.lime,
+          foregroundColor: Colors.black87,
+          onPressed: () async {
+            final result = await Navigator.push(
               context,
-              initialTitle: result['title'] as String?,
-              initialCategory: result['category'] as String?,
+              MaterialPageRoute(builder: (context) => const TemplateScreen()),
             );
-          } else if (result == 'custom') {
-            AddHabitBottomSheet.show(context);
-          }
-        },
-        child: const Icon(Icons.add),
+
+            if (!context.mounted) return;
+
+            if (result is Map) {
+              AddHabitBottomSheet.show(
+                context,
+                initialTitle: result['title'] as String?,
+                initialCategory: result['category'] as String?,
+              );
+            } else if (result == 'custom') {
+              AddHabitBottomSheet.show(context);
+            }
+          },
+          child: const Icon(Icons.add),
+        ),
       ),
     );
   }
