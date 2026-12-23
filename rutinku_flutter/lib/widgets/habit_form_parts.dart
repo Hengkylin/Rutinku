@@ -1,102 +1,56 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
 /// Bagian tampilan yang dipakai bersama oleh form Tambah & Edit Rutinitas
 /// (P9: sebelumnya ditulis ulang di kedua bottom sheet).
 
-/// Gaya kolom input form rutinitas.
-InputDecoration habitInputDecoration({String? hintText}) {
-  OutlineInputBorder border(Color color) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: color, width: 1.5),
-      );
+/// Kolom input form rutinitas; warnanya dari `AppTheme`.
+InputDecoration habitInputDecoration({String? hintText}) =>
+    InputDecoration(hintText: hintText);
 
-  return InputDecoration(
-    hintText: hintText,
-    hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 14),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    filled: true,
-    fillColor: Colors.white,
-    enabledBorder: border(Colors.grey.shade200),
-    focusedBorder: border(AppColors.navy),
-    errorBorder: border(Colors.red),
-    focusedErrorBorder: border(Colors.red),
-  );
-}
-
-/// Judul kecil di atas setiap kolom form rutinitas.
+/// Label di atas setiap kolom form rutinitas.
 class HabitFieldLabel extends StatelessWidget {
   const HabitFieldLabel(this.text, {super.key});
 
   final String text;
 
   @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: AppColors.slate700,
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      Text(text, style: Theme.of(context).textTheme.titleSmall);
 }
 
-/// Kepala bottom sheet rutinitas: garis pegangan, label kecil, judul, dan
-/// keterangan.
+/// Kepala bottom sheet: garis pegangan, judul, dan keterangan.
 class HabitSheetHeader extends StatelessWidget {
   const HabitSheetHeader({
     super.key,
-    required this.overline,
     required this.title,
     required this.subtitle,
   });
 
-  final String overline;
   final String title;
   final String subtitle;
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Center(
           child: Container(
-            width: 44,
+            width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: Colors.grey.shade300,
+              color: AppPalette.of(context).control,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
         ),
         const SizedBox(height: 20),
-        Text(
-          overline,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.0,
-            color: AppColors.slate500,
-          ),
-        ),
+        Semantics(header: true, child: Text(title, style: text.headlineSmall)),
         const SizedBox(height: 6),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: AppColors.navy,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          subtitle,
-          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-        ),
+        Text(subtitle, style: text.bodySmall),
       ],
     );
   }

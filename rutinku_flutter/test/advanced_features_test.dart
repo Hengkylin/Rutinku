@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:rutinku_flutter/theme/app_palette.dart';
 import 'package:rutinku_flutter/screens/reminder_screen.dart';
 import 'package:rutinku_flutter/services/notification_service.dart';
 import 'package:rutinku_flutter/utils/camera_helper.dart';
@@ -116,7 +117,7 @@ void main() {
 
       expect(find.text(ReminderScreen.permissionMessage(false)), findsOneWidget);
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, Colors.red.shade600);
+      expect(snackBar.backgroundColor, AppPalette.light.dangerFill);
     });
   });
 }

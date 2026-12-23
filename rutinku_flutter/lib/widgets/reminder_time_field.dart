@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../models/habit_model.dart';
+
 /// Input jam pengingat harian per rutinitas (issue #9), dipakai bersama oleh
 /// form tambah dan edit rutinitas.
 ///
@@ -13,11 +15,16 @@ class ReminderTimeField extends StatelessWidget {
     super.key,
     required this.controller,
     required this.decoration,
+    this.scheduledDays = const [],
     this.enabled = true,
   });
 
   final TextEditingController controller;
   final InputDecoration decoration;
+
+  /// Hari terjadwal di form (kosong atau ketujuh hari = setiap hari), agar
+  /// keterangan menyebut hari notifikasi yang sebenarnya.
+  final List<int> scheduledDays;
   final bool enabled;
 
   /// Format jam pengingat yang disimpan di [HabitModel.reminderTime].
@@ -36,6 +43,16 @@ class ReminderTimeField extends StatelessWidget {
     if (hour == null || minute == null) return null;
     if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
     return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  /// Kapan notifikasi muncul, mis. "Notifikasi muncul setiap Sen, Rab, Jum
+  /// pukul 06:30".
+  static String helperFor(String time, List<int> days) {
+    final normalized = HabitModel.normalizeScheduledDays(days);
+    final when = normalized.isEmpty
+        ? 'hari'
+        : normalized.map((d) => HabitModel.dayShortNames[d - 1]).join(', ');
+    return 'Notifikasi muncul setiap $when pukul $time';
   }
 
   Future<void> _pickTime(BuildContext context) async {
@@ -77,8 +94,8 @@ class ReminderTimeField extends StatelessWidget {
                   )
                 : null,
             helperText: hasReminder
-                ? 'Notifikasi muncul setiap hari pukul $time'
-                : 'Ketuk untuk memilih jam notifikasi rutinitas ini',
+                ? helperFor(time, scheduledDays)
+                : 'Ketuk untuk memilih jam notifikasi',
           ),
         );
       },

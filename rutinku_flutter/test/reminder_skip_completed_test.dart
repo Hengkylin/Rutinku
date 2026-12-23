@@ -53,6 +53,18 @@ void main() {
     return (await repository.fetchHabits()).single.id;
   }
 
+  for (final status in ['rest', 'skipped']) {
+    test('hari ini ditandai "$status": tidak diingatkan lagi hari ini',
+        () async {
+      final id = await addHabitWithReminder();
+      await repository.updateRecordDetails(id, now, status: status);
+      expect(lastSkipToday(), isTrue);
+
+      await repository.updateRecordDetails(id, now, status: 'pending');
+      expect(lastSkipToday(), isFalse);
+    });
+  }
+
   test('check-in hari ini menjadwalkan ulang pengingat mulai besok', () async {
     final id = await addHabitWithReminder();
 

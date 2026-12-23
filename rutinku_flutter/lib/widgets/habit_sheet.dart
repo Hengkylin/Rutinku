@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
 
-/// Satu-satunya cara membuka form rutinitas (Tambah / Edit) sebagai bottom
-/// sheet (P9: sebelumnya konfigurasi ini disalin di Dashboard, HabitCard, dan
-/// halaman Pengingat). Sheet bisa setinggi layar dan terdorong ke atas oleh
-/// keyboard (`viewInsets`), sehingga kolom yang diisi tetap terlihat.
+/// Satu-satunya cara membuka sheet rutinitas (Tambah, Edit, Refleksi). Sheet
+/// bisa setinggi layar dan terdorong ke atas oleh keyboard (`viewInsets`),
+/// sehingga kolom yang diisi tetap terlihat. Warna dan sudutnya dari tema.
 Future<T?> showHabitFormSheet<T>(BuildContext context, Widget sheet) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
+    useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: 640),
     builder: (context) => Padding(
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: sheet,
     ),

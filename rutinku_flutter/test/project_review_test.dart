@@ -114,7 +114,7 @@ void main() {
               return HabitCard(
                 habit: habits.single,
                 onToggle: () {},
-                onLongPress: () {},
+                onOpenMenu: () {},
               );
             }),
           ),
@@ -125,9 +125,10 @@ void main() {
       for (var i = 0; i < 2; i++) {
         await tester.tap(find.byKey(Key('habit_increment_$id')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Lanjutkan'));
-        await tester.pumpAndSettle();
       }
+      // Dialog hanya muncul saat target tercapai (ketukan kedua).
+      await tester.tap(find.text('Lanjutkan'));
+      await tester.pumpAndSettle();
       expect(find.byKey(Key('habit_done_$id')), findsOneWidget);
 
       await tester.tap(find.byKey(Key('habit_done_$id')));

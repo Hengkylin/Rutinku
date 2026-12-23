@@ -29,8 +29,8 @@ void main() {
       expect(find.text('Menyikat gigi'), findsOneWidget);
       expect(find.text('Mandi'), findsOneWidget);
 
-      // Verify pop: true has fire emoji
-      expect(find.text('🔥'), findsWidgets);
+      // Tidak ada emoji hiasan: setiap templat memakai ikon yang sesuai isinya
+      expect(find.textContaining('🔥'), findsNothing);
 
       // Scroll to verify Kehidupan and custom option
       await tester.scrollUntilVisible(

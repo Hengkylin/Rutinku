@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_theme.dart';
+import '../utils/date_id.dart';
+import '../utils/mood.dart';
 import 'app_snackbar.dart';
+import 'habit_form_parts.dart';
+import 'habit_sheet.dart';
 import 'primary_button.dart';
-import '../theme/app_colors.dart';
 
+/// Refleksi satu rutinitas pada satu hari: status, suasana hati, catatan.
 class ReflectionBottomSheet extends ConsumerStatefulWidget {
   final HabitModel habit;
   final DateTime date;
@@ -18,30 +23,44 @@ class ReflectionBottomSheet extends ConsumerStatefulWidget {
     required this.date,
   });
 
+  static Future<void> show(
+    BuildContext context,
+    HabitModel habit,
+    DateTime date,
+  ) =>
+      showHabitFormSheet(
+        context,
+        ReflectionBottomSheet(habit: habit, date: date),
+      );
+
   @override
   ConsumerState<ReflectionBottomSheet> createState() =>
       _ReflectionBottomSheetState();
 }
 
 class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
-  late String _selectedStatus;
-  String? _selectedMood;
+  /// `null` = belum ada status (rutinitas belum dikerjakan). Tidak dipilihkan
+  /// "Selesai" agar menulis catatan tidak ikut menandai rutinitas selesai.
+  String? _status;
+  String? _mood;
   late final TextEditingController _noteController;
   bool _isSaving = false;
 
-  final List<Map<String, String>> _moodOptions = const [
-    {'emoji': '😄', 'label': 'Senang'},
-    {'emoji': '😐', 'label': 'Biasa'},
-    {'emoji': '😫', 'label': 'Lelah'},
-  ];
+  HabitRecord? get _record => widget.habit.getRecordOn(widget.date);
 
   @override
   void initState() {
     super.initState();
-    final existing = widget.habit.getRecordOn(widget.date);
-    _selectedStatus = existing?.status ?? 'completed';
-    _selectedMood = existing?.mood;
-    _noteController = TextEditingController(text: existing?.note ?? '');
+    final record = _record;
+    _status = widget.habit.isCompletedOn(widget.date)
+        ? 'completed'
+        : switch (record?.status) {
+            'skipped' => 'skipped',
+            'rest' => 'rest',
+            _ => null,
+          };
+    _mood = record?.mood;
+    _noteController = TextEditingController(text: record?.note ?? '');
   }
 
   @override
@@ -57,9 +76,11 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
       await ref.read(habitNotifierProvider.notifier).updateHabitRecord(
             widget.habit.id,
             widget.date,
-            status: _selectedStatus,
-            mood: _selectedMood,
+            status: _status ?? 'pending',
+            mood: _mood,
+            clearMood: _mood == null,
             note: note.isEmpty ? null : note,
+            clearNote: note.isEmpty,
           );
     } catch (e) {
       // P8: gagal menyimpan tidak lagi diam; sheet tetap terbuka.
@@ -69,274 +90,171 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
       return;
     }
 
-    if (mounted) {
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _selectedStatus == 'rest'
-                ? 'Status "${widget.habit.title}" disetel Libur (Streak tetap aman!)'
-                : 'Jurnal refleksi berhasil disimpan!',
-          ),
-          backgroundColor: AppColors.slate700,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
+    if (!mounted) return;
+    showAppSnackBar(
+      context,
+      _status == 'rest'
+          ? '"${widget.habit.title}" diliburkan. Hari beruntun tidak terputus.'
+          : 'Refleksi "${widget.habit.title}" disimpan',
+      duration: const Duration(seconds: 2),
+    );
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final formattedDate =
-        DateFormat('EEEE, d MMMM yyyy', 'id_ID').format(widget.date);
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: SingleChildScrollView(
-        // Geser untuk menutup keyboard (P8: keyboard-safe).
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Drag Handle
-            Center(
-              child: Container(
-                width: 44,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Header Judul
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3E8FF), // Light purple
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.mood,
-                    color: Color(0xFF9333EA),
-                    size: 24,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Bagaimana jurnalmu hari ini?',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.navy,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${widget.habit.title} • $formattedDate',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey.shade600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-
-            // 1. Pilihan Status
-            const Text(
-              'Status Kebiasaan',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.slate700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            SegmentedButton<String>(
+    return SingleChildScrollView(
+      // Geser untuk menutup keyboard (P8: keyboard-safe).
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HabitSheetHeader(
+            title: widget.habit.title,
+            subtitle: DateId.fullDate(widget.date),
+          ),
+          const SizedBox(height: 22),
+          const HabitFieldLabel('Status'),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<String>(
+              emptySelectionAllowed: true,
+              showSelectedIcon: false,
               segments: const [
-                ButtonSegment<String>(
+                ButtonSegment(
                   value: 'completed',
-                  icon: Icon(Icons.check_circle_outline, size: 18),
+                  icon: Icon(Icons.check_rounded, size: 18),
                   label: Text('Selesai'),
                 ),
-                ButtonSegment<String>(
+                ButtonSegment(
                   value: 'skipped',
                   icon: Icon(Icons.skip_next_outlined, size: 18),
                   label: Text('Lewati'),
                 ),
-                ButtonSegment<String>(
+                ButtonSegment(
                   value: 'rest',
                   icon: Icon(Icons.hotel_outlined, size: 18),
                   label: Text('Libur'),
                 ),
               ],
-              selected: {_selectedStatus},
-              onSelectionChanged: (newSelection) {
-                setState(() {
-                  _selectedStatus = newSelection.first;
-                });
+              selected: {?_status},
+              onSelectionChanged: _isSaving
+                  ? null
+                  : (selection) =>
+                      setState(() => _status = selection.firstOrNull),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            switch (_status) {
+              'completed' => 'Dihitung selesai dan menambah hari beruntun.',
+              'skipped' => 'Dihitung terlewat dan memutus hari beruntun.',
+              'rest' => 'Tidak dihitung, hari beruntun tetap aman.',
+              _ => 'Belum dipilih. Catatan tetap bisa disimpan.',
+            },
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 20),
+          const HabitFieldLabel('Suasana hati (opsional)'),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final mood in Mood.options) ...[
+                if (mood != Mood.options.first) const SizedBox(width: 8),
+                Expanded(
+                  child: _MoodTile(
+                    mood: mood,
+                    selected: _mood == mood.value,
+                    onTap: _isSaving
+                        ? null
+                        : () => setState(
+                              () => _mood =
+                                  _mood == mood.value ? null : mood.value,
+                            ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 20),
+          const HabitFieldLabel('Catatan (opsional)'),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('reflection_note_field'),
+            controller: _noteController,
+            enabled: !_isSaving,
+            minLines: 3,
+            maxLines: 6,
+            decoration: habitInputDecoration(
+              hintText: switch (_status) {
+                'skipped' => 'Apa yang membuatnya terlewat?',
+                'rest' => 'Kenapa hari ini libur?',
+                _ => 'Bagaimana jalannya hari ini?',
               },
-              style: ButtonStyle(
-                shape: WidgetStateProperty.all(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                side: WidgetStateProperty.all(
-                  BorderSide(color: Colors.grey.shade300),
-                ),
-              ),
             ),
-            const SizedBox(height: 20),
+          ),
+          const SizedBox(height: 24),
+          SizedBox(
+            width: double.infinity,
+            child: PrimaryButton(
+              key: const Key('reflection_save_button'),
+              text: 'Simpan refleksi',
+              isLoading: _isSaving,
+              onPressed: _handleSave,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-            // 2. Pilihan Mood (Emoji)
-            const Text(
-              'Bagaimana perasaanmu? (Mood)',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.slate700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: _moodOptions.map((mood) {
-                final isSelected = _selectedMood == mood['emoji'];
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          _selectedMood =
-                              isSelected ? null : mood['emoji'];
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(16),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? const Color(0xFFF3E8FF)
-                              : Colors.grey.shade50,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: isSelected
-                                ? const Color(0xFF9333EA)
-                                : Colors.grey.shade200,
-                            width: isSelected ? 2 : 1,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              mood['emoji']!,
-                              style: const TextStyle(fontSize: 26),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              mood['label']!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: isSelected
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
-                                color: isSelected
-                                    ? const Color(0xFF9333EA)
-                                    : Colors.grey.shade600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 20),
+class _MoodTile extends StatelessWidget {
+  const _MoodTile({
+    required this.mood,
+    required this.selected,
+    required this.onTap,
+  });
 
-            // 3. Catatan Refleksi
-            const Text(
-              'Catatan Refleksi (Opsional)',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.slate700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _noteController,
-              maxLines: 3,
-              style: const TextStyle(fontSize: 14),
-              decoration: InputDecoration(
-                hintText: _selectedStatus == 'skipped'
-                    ? 'Mengapa dilewati hari ini? Tulis alasanmu...'
-                    : (_selectedStatus == 'rest'
-                        ? 'Waktunya istirahat & recovery tubuh...'
-                        : 'Bagaimana perasaan atau progresmu hari ini?'),
-                hintStyle: TextStyle(
-                  color: Colors.grey.shade400,
-                  fontSize: 13,
-                ),
-                filled: true,
-                fillColor: AppColors.background,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: Colors.grey.shade200),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide(color: Colors.grey.shade200),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide:
-                      const BorderSide(color: Color(0xFF9333EA), width: 1.5),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
+  final Mood mood;
+  final bool selected;
+  final VoidCallback? onTap;
 
-            // 4. Tombol Simpan
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: PrimaryButton(
-                key: const Key('reflection_save_button'),
-                text: 'Simpan Jurnal',
-                isLoading: _isSaving,
-                onPressed: _handleSave,
-              ),
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final color = selected ? p.onPrimary : p.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? p.primary : p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          side: BorderSide(color: selected ? p.primary : p.control),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(
+              children: [
+                Icon(mood.icon, size: 28, color: color),
+                const SizedBox(height: 4),
+                Text(
+                  mood.label,
+                  style: Theme.of(context)
+                      .textTheme
+                      .labelMedium
+                      ?.copyWith(color: color),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

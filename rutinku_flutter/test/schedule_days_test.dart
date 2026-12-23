@@ -292,7 +292,7 @@ void main() {
       final h = HabitModel(id: 'h1', title: 'Lari', scheduledDays: monWedFri);
       await tester.pumpWidget(app(
         ListView(children: [
-          HabitCard(habit: h, onToggle: () {}, onLongPress: () {}),
+          HabitCard(habit: h, onToggle: () {}, onOpenMenu: () {}),
         ]),
       ));
       await tester.pump();

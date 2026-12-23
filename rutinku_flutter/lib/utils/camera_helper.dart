@@ -78,14 +78,14 @@ class CameraHelper {
     return saved.path;
   }
 
-  /// Pesan SnackBar untuk pengguna per hasil .
+  /// Pesan SnackBar untuk pengguna per hasil.
   static String messageFor(CaptureStatus status, String habitTitle) =>
       switch (status) {
-        CaptureStatus.saved => 'Momen untuk "$habitTitle" berhasil diabadikan! 📸',
+        CaptureStatus.saved => 'Momen untuk "$habitTitle" berhasil diabadikan.',
         CaptureStatus.cancelled => 'Pengambilan foto dibatalkan.',
         CaptureStatus.permissionDenied =>
-          'Izin kamera ditolak. Aktifkan di Pengaturan HP → Aplikasi → '
-              'RutinKu → Izin → Kamera.',
+          'Izin kamera ditolak. Aktifkan di Pengaturan HP, bagian Aplikasi, '
+              'RutinKu, Izin, Kamera.',
         CaptureStatus.failed => 'Gagal mengambil foto momen. Coba lagi.',
       };
 

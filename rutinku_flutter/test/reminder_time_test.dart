@@ -99,7 +99,7 @@ void main() {
       return ProviderScope(
         child: MaterialApp(
           home: Scaffold(
-            body: HabitCard(habit: habit, onToggle: () {}, onLongPress: () {}),
+            body: HabitCard(habit: habit, onToggle: () {}, onOpenMenu: () {}),
           ),
         ),
       );

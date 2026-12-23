@@ -5,7 +5,6 @@ import '../notifiers/profile_notifier.dart';
 import '../utils/validators.dart';
 import 'app_snackbar.dart';
 import 'primary_button.dart';
-import '../theme/app_colors.dart';
 
 /// Form Profil: hanya mengurus input dan status UI (validasi & loading
 /// simpan). Aturan input ada di [Validators]; penyimpanan lewat
@@ -27,7 +26,6 @@ class ProfileForm extends ConsumerStatefulWidget {
 }
 
 class _ProfileFormState extends ConsumerState<ProfileForm> {
-
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
@@ -160,11 +158,6 @@ class _ProfileFormState extends ConsumerState<ProfileForm> {
     TextInputAction? textInputAction,
     ValueChanged<String>? onFieldSubmitted,
   }) {
-    OutlineInputBorder border(BorderSide side) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: side,
-        );
-
     return TextFormField(
       key: fieldKey,
       controller: controller,
@@ -176,14 +169,7 @@ class _ProfileFormState extends ConsumerState<ProfileForm> {
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
-        prefixIcon: Icon(icon, color: AppColors.slate500),
-        filled: true,
-        fillColor: AppColors.slate100,
-        border: border(BorderSide.none),
-        focusedBorder: border(const BorderSide(color: AppColors.navy, width: 1.6)),
-        errorBorder: border(BorderSide(color: Colors.red.shade400)),
-        focusedErrorBorder:
-            border(BorderSide(color: Colors.red.shade600, width: 1.6)),
+        prefixIcon: Icon(icon, size: 22),
       ),
     );
   }

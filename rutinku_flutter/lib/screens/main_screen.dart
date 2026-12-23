@@ -2,22 +2,23 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 
+import '../notifiers/assistant_notifier.dart';
 import '../notifiers/auto_sync_notifier.dart';
+import '../notifiers/nav_notifier.dart';
 import '../notifiers/today_notifier.dart';
 import '../services/app_logger.dart';
 import '../services/auth_service.dart';
 import '../services/session_policy.dart';
 import '../widgets/app_snackbar.dart';
 import 'analytics_screen.dart';
+import 'assistant_screen.dart';
 import 'calendar_screen.dart';
 import 'dashboard_screen.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
-import '../theme/app_colors.dart';
 
-final bottomNavIndexProvider = StateProvider<int>((ref) => 0);
+export '../notifiers/nav_notifier.dart';
 
 class MainScreen extends ConsumerStatefulWidget {
   const MainScreen({super.key, this.authService});
@@ -116,11 +117,16 @@ class _MainScreenState extends ConsumerState<MainScreen>
     final currentIndex = ref.watch(bottomNavIndexProvider);
     // Sinkron otomatis ke Supabase aktif selama pengguna login (MainScreen).
     ref.watch(autoSyncProvider);
+    // Percakapan asisten bertahan selama MainScreen terbuka (lihat
+    // AssistantNotifier).
+    ref.listen(assistantProvider, (_, _) {});
 
+    // Urutan sama dengan [MainTab] dan [_destinations].
     final screens = const [
       DashboardScreen(),
       CalendarScreen(),
       AnalyticsScreen(),
+      AssistantScreen(),
       ProfileScreen(),
     ];
 
@@ -134,13 +140,14 @@ class _MainScreenState extends ConsumerState<MainScreen>
       builder: (context, constraints) {
         if (constraints.maxWidth >= wideLayoutBreakpoint) {
           return Scaffold(
-            backgroundColor: AppColors.background,
             body: Row(
               children: [
                 SafeArea(
                   right: false,
                   child: NavigationRail(
                     key: const Key('main_navigation_rail'),
+                    // HP landscape: lima tujuan bisa lebih tinggi dari layar.
+                    scrollable: true,
                     selectedIndex: currentIndex,
                     onDestinationSelected: select,
                     labelType: NavigationRailLabelType.all,
@@ -200,5 +207,6 @@ const _destinations = [
     'Kalender',
   ),
   _Destination(Icons.bar_chart_rounded, Icons.bar_chart_rounded, 'Analitik'),
+  _Destination(Icons.forum_outlined, Icons.forum, 'Asisten'),
   _Destination(Icons.person_outline, Icons.person, 'Milikku'),
 ];

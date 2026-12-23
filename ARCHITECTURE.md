@@ -14,9 +14,9 @@ Membantu pengguna (pelajar, mahasiswa, pekerja) membangun kebiasaan baru secara 
 * **Backend & Database (BaaS):** Supabase (`supabase_flutter` — **Supabase Auth** untuk autentikasi pengguna & **PostgreSQL JSONB** pada tabel `user_data` untuk Cloud Sync).
 * **Sistem Notifikasi Lokal:** `flutter_local_notifications` & `timezone` (penjadwalan pengingat harian sesuai zona waktu lokal pengguna).
 * **Kamera & Penyimpanan Media:** `image_picker` & `path_provider` (fitur *Visual Habit Journal* / *"Abadikan Momen"*).
-* **Kalender & Pengujian:** `table_calendar`, `intl`, serta `flutter_test` & `mocktail` untuk pengujian unit/widget terisolasi.
+* **Tanggal & Pengujian:** `intl`, `flutter_localizations` (pemilih jam berbahasa Indonesia), serta `flutter_test` & `mocktail` untuk pengujian unit/widget terisolasi.
 * **Log & Diagnostik:** `logging` (logger bertingkat, juga dipakai Supabase) & `package_info_plus` (versi aplikasi di log).
-* **Visualisasi Data:** `fl_chart` (`BarChart` untuk grafik Komparasi Mingguan pada fitur *Habit Analytics*).
+* **Visualisasi Data:** `fl_chart` (`BarChart` untuk grafik Komparasi Mingguan pada fitur *Habit Analytics*) dan `CustomPainter` untuk kalender balok 3D (tanpa paket 3D).
 
 ## 3. Aturan Kode
 * **Bahasa:** teks UI, pesan error, komentar kode, dokumentasi, dan pesan commit memakai **Bahasa Indonesia**. Commit mengikuti *Conventional Commits* (mis. `fix(sync): ...`).
@@ -24,6 +24,7 @@ Membantu pengguna (pelajar, mahasiswa, pekerja) membangun kebiasaan baru secara 
 * **Satu sumber logika:** perubahan record (`toggleCheckIn`, `incrementProgress`, `decrementProgress`) ditulis sekali di `HabitModel` dan dipakai bersama oleh notifier (*optimistic UI*) dan repository (penyimpanan). Aturan input hanya ada di `Validators`; statistik hanya di `AnalyticsService`.
 * **Tanggal "hari ini"** diambil dari `todayProvider`/`clockProvider`, bukan `DateTime.now()` di widget, agar tampilan berganti hari otomatis dan tes bisa memakai tanggal tetap.
 * **Error & log:** setiap `catch` yang mengubah error menjadi pesan pengguna mencatat error aslinya lebih dulu (`AppLogger`). Password, kode OTP, dan token tidak pernah dicatat; email disamarkan.
+* **Tampilan:** arah desain dan alasannya ada di `DESIGN.md` di root repo. Warna hanya dari `AppPalette.of(context)` (tema terang & gelap), tidak ada `Color(0x...)` atau `Colors.x` di luar `lib/theme/`. Lime hanya berarti "sudah selesai". Nama hari dan bulan lewat `DateId`.
 * **Komponen bersama:** `PrimaryButton`, `showAppSnackBar`, `authInputDecoration`, `AuthHeader`, `ReminderTimeField`, `ScheduleDaysField`, `HabitTargetFields`; tidak menulis ulang tampilan yang sama di layar lain.
 * **Pengujian:** tes tidak pernah menghubungi Supabase sungguhan atau plugin perangkat (mock `mocktail`, `SharedPreferences.setMockInitialValues`, override provider). `flutter analyze` harus bersih dan seluruh tes hijau; CI membatalkan build & deploy jika ada yang gagal.
 
@@ -33,6 +34,7 @@ Membantu pengguna (pelajar, mahasiswa, pekerja) membangun kebiasaan baru secara 
 flowchart LR
   subgraph UI["Antarmuka (screens & widgets)"]
     D[Dashboard / Kalender / Analitik / Milikku]
+    C[Asisten]
     S[Cloud Sync & Pengingat]
     A[Login / Daftar / Reset password]
   end
@@ -41,6 +43,8 @@ flowchart LR
     AS[AutoSyncNotifier]
     SN[SyncNotifier]
     PN[ProfileNotifier]
+    AN[AssistantNotifier]
+    TN[ThemeModeNotifier]
   end
   subgraph Data["Akses data & layanan"]
     HR[HabitRepository]
@@ -48,6 +52,7 @@ flowchart LR
     PR[ProfileRepository]
     AU[AuthService]
     NS[NotificationService]
+    AT[AssistantService + AnalyticsService]
   end
   subgraph HP["Perangkat Android"]
     SP[(SharedPreferences)]
@@ -67,13 +72,16 @@ flowchart LR
   A --> AU --> AUTH
   AUTH -. sesi login .-> KS
   D --> PN --> PR --> DB
+  C --> AN --> AT
+  HN -. daftar rutinitas .-> AN
+  D --> TN --> SP
 ```
 
 ## 5. Alur Sistem (*System Flow*)
 1. **Autentikasi Penuh (Supabase Auth):** Aplikasi memeriksa sesi aktif (`AuthService.currentUser`). Jika pengguna belum masuk (`currentUser == null`), aplikasi menampilkan `LoginScreen` (`/login`). Sesi login dikelola otomatis oleh SDK `supabase_flutter`. Semua pemanggilan Supabase Auth lewat **`AuthService`** (`services/auth_service.dart`), yang menerima `GoTrueClient` lewat konstruktor agar bisa diganti *mock* saat pengujian.
    * **Register + Verifikasi Email** — `RegisterScreen` (`/register`) memanggil `signUp`. Project Supabase mewajibkan konfirmasi email (`mailer_autoconfirm: false`), sehingga `signUp` tidak mengembalikan sesi; layar menampilkan dialog wajib *"Silakan cek email Anda untuk verifikasi"* lalu mengarahkan ke Login (bukan ke Beranda). Link verifikasi di email diarahkan ke *Site URL* `io.supabase.rutinku://login-callback/` sehingga membuka aplikasi lewat *deep link*. Jika suatu saat "Confirm email" dimatikan di Supabase, sesi langsung aktif dan pengguna masuk ke Beranda.
    * **Reset Password dengan Kode OTP (3 langkah)** — reset password memakai **kode 6 digit**, bukan link. Link sekali pakai terbukti hangus sebelum diketuk (error `otp_expired`), kemungkinan karena dipindai sistem keamanan email; kode yang diketik manual tidak bisa "terpakai" oleh pemindai.
-     1. **Lupa Password** — `ForgotPasswordScreen` (`/forgot-password`) memanggil `AuthService.resetPassword(email)` → `resetPasswordForEmail(email)`. Supabase mengirim email dari template *Reset password* yang berisi `{{ .Token }}` (lihat [bagian 5](#5-konfigurasi-supabase-dashboard--deep-link)). Layar menampilkan SnackBar hijau *"Kode reset telah dikirim ke email Anda"* lalu membuka `VerifyResetCodeScreen` dengan email tersebut.
+     1. **Lupa Password** — `ForgotPasswordScreen` (`/forgot-password`) memanggil `AuthService.resetPassword(email)` → `resetPasswordForEmail(email)`. Supabase mengirim email dari template *Reset password* yang berisi `{{ .Token }}` (lihat [bagian 5](#5-konfigurasi-supabase-dashboard--deep-link)). Layar menampilkan SnackBar *"Kode reset telah dikirim ke email Anda"* lalu membuka `VerifyResetCodeScreen` dengan email tersebut.
      2. **Masukkan Kode** — `VerifyResetCodeScreen` memvalidasi kode (`Validators.validateOtpCode`: hanya angka, tepat 6 digit), lalu memanggil `AuthService.verifyRecoveryCode(email, code)` → `verifyOTP(email, token, type: OtpType.recovery)`. Jika benar, Supabase membuat sesi recovery dan layar diganti (`pushReplacement`) dengan `UpdatePasswordScreen`. Kode salah/kedaluwarsa dipetakan oleh `AuthService.recoveryCodeErrorMessage()` menjadi pesan yang jelas. Tombol **Kirim ulang kode** memanggil `resetPassword` lagi.
      3. **Password Baru** — `UpdatePasswordScreen` memvalidasi password baru (minimal 6 karakter) dan konfirmasinya (harus sama), memanggil `AuthService.updatePassword()` → `updateUser(UserAttributes(password: ...))`, menampilkan SnackBar sukses, lalu ke Beranda (sesi recovery sudah login).
    * **Listener status auth di `App`** — `App` (`app.dart`) berlangganan `AuthService.onAuthStateChange` **hanya untuk error**. `verifyOTP` tipe recovery juga memancarkan `AuthChangeEvent.passwordRecovery`, tetapi `App` sengaja tidak bernavigasi karena event itu (layar kode yang membuka Password Baru), agar layar tidak terbuka dua kali. Error dari link email (mis. link verifikasi pendaftaran kedaluwarsa/sudah dipakai, atau dibuka di HP lain) diubah oleh `AuthService.linkErrorMessage()` menjadi SnackBar merah lewat `navigatorKey` global; error lain (mis. refresh token kedaluwarsa) diabaikan.
@@ -82,9 +90,9 @@ flowchart LR
 4. **Kalkulasi Streak Dinamis:** `HabitModel` menghitung jumlah *streak* harian secara dinamis berdasarkan riwayat `records` (`HabitRecord`), termasuk toleransi hari berjalan (*grace period*) dan pelestarian *streak* pada hari istirahat (`status: 'rest'`). Satu hari dianggap selesai lewat `isCompletedOn()`: target 1 → status `'completed'`; target > 1 → `currentValue >= targetValue`.
    * **Progressive Habit Tracking:** logika perubahan record ditulis sekali di `HabitModel` (`incrementProgress` dan `toggleCheckIn`, keduanya memakai `copyWith` sehingga mood/catatan/foto/progres tidak hilang), lalu dipakai bersama oleh `HabitNotifier` (*optimistic UI*) dan `HabitRepository` (persisten). Tombol **[+]** di `HabitCard` memanggil `incrementHabitProgress`; record baru berstatus `'pending'` dan otomatis menjadi `'completed'` saat target tercapai. `toggleCheckIn` membalik status `completed` ↔ `pending` dan menolak menandai selesai habit progresif yang belum mencapai target.
 5. **Notifikasi Lokal & Visual Habit Journal:**
-   * `NotificationService` menjadwalkan pengingat pada sistem operasi Android berdasarkan jam `reminderTime` tanpa bergantung pada *server push* eksternal: satu alarm harian untuk rutinitas setiap hari, atau satu alarm mingguan per hari terjadwal; hari yang sudah selesai tidak diingatkan lagi. Ikon lonceng di Dashboard membuka `ReminderScreen` (daftar jadwal & status hari ini).
+   * `NotificationService` menjadwalkan pengingat pada sistem operasi Android berdasarkan jam `reminderTime` tanpa bergantung pada *server push* eksternal: satu alarm harian untuk rutinitas setiap hari, atau satu alarm mingguan per hari terjadwal; hari yang sudah selesai, diliburkan, atau dilewati tidak diingatkan lagi (`HabitModel.isSettledOn`). Ikon lonceng di Dashboard membuka `ReminderScreen` (daftar jadwal & status hari ini).
    * `CameraHelper` menangkap foto melalui kamera perangkat dan menyimpannya secara permanen di direktori dokumen aplikasi, lalu menautkan path file ke `HabitRecord.momentImagePath`.
-6. **Profil Pengguna (Riverpod):** `ProfileScreen` (tab keempat **Milikku** / `/profile`) hanya menampilkan state `profileNotifierProvider`:
+6. **Profil Pengguna (Riverpod):** `ProfileScreen` (tab kelima **Milikku** / `/profile`) hanya menampilkan state `profileNotifierProvider`:
    * **`ProfileNotifier`** (`notifiers/profile_notifier.dart`, `AsyncNotifier` *autoDispose*) — `build()` memanggil `ProfileRepository.fetchProfile()`; `retry()` untuk tombol **Coba Lagi**; `save(name, phone)` memanggil `updateProfile` lalu memperbarui state. *Retry* otomatis Riverpod dimatikan; karena *autoDispose*, profil dimuat ulang setiap halaman dibuka sehingga selalu milik akun yang login.
    * **`ProfileScreen`** — *loading* (`profile_loading`), *error* + **Coba Lagi** (`profile_error_state`), *empty state* "Profil belum diisi" (`profile_empty_state`), lalu `ProfileForm` berisi data.
    * **`ProfileForm`** — hanya input, validasi (`Validators`), dan *loading* simpan (`PrimaryButton` nonaktif, tidak bisa *double tap*); SnackBar sukses/error.
@@ -92,19 +100,29 @@ flowchart LR
 7. **Habit Analytics (*Exploratory Data Analysis*):** `AnalyticsScreen` (tab ketiga **Analitik** di `MainScreen`) membaca daftar kebiasaan dari `habitNotifierProvider`, lalu menyerahkan seluruh perhitungan statistik ke **`AnalyticsService`** (`services/analytics_service.dart`). Layar hanya menampilkan hasil; tidak ada rumus statistik di widget.
    * **`AnalyticsService(habits, now: ...)`** — kelas Dart murni (tanpa UI, Riverpod, maupun penyimpanan). Tanggal acuan `now` dapat diinjeksi (default: hari ini) sehingga hasil uji tidak bergantung pada tanggal dijalankan. Definisi "selesai" selalu memakai `HabitModel.isCompletedOn()`, jadi habit progresif ikut dihitung dengan benar.
    * `getMostConsistentHabit()` — habit dengan persentase hari selesai tertinggi dalam 30 hari terakhir; jika seri, dipilih *streak* tertinggi (`HabitModel.streakCountOn(now)`).
-   * `getMostMissedDay()` — nama hari (mis. `"Selasa"`) dengan record gagal terbanyak dalam 4 minggu terakhir. Hari libur (`'rest'`) tidak dihitung gagal; hari tanpa record juga tidak dihitung.
-   * `getWeeklyCompletionRates()` & `getWeeklyProgressComparison()` — persentase penyelesaian gabungan (hari selesai ÷ jumlah habit × 7) untuk hari ke-1..7 dan ke-8..14 mundur dari hari ini, serta selisihnya (positif = membaik).
-   * Tampilan: 2 kartu ringkasan (Paling Konsisten & Hari Sering Terlewat), `BarChart` (`fl_chart`) dua batang "Minggu Lalu" vs "Minggu Ini" (skala 0–100%), dan teks selisih berwarna hijau/merah.
+   * `trackedSince(habit)` — tanggal mulai rutinitas (dari `id` atau record pertamanya). Hari sebelum itu tidak pernah dihitung sebagai kegagalan.
+   * `daySummary(day)` / `recentDays(n)` — "3 dari 5" untuk satu hari; dipakai bersama oleh angka besar Dashboard, kalender balok, `MonthGrid`, dan Asisten sehingga angkanya selalu sama. Rutinitas yang tidak dijadwalkan atau diliburkan (`'rest'`) bukan target.
+   * `getMostMissedDay()` / `missedPerWeekday()` — jadwal yang tidak selesai per hari dalam 28 hari terakhir, termasuk hari yang tidak dibuka sama sekali. Libur tidak dihitung; hari ini baru dihitung bila sengaja ditandai "Lewati".
+   * `tally()`, `getWeeklyCompletionRates()` & `getWeeklyProgressComparison()` — jumlah jadwal selesai ÷ jumlah jadwal untuk 7 hari terakhir dan 7 hari sebelumnya, serta selisihnya (positif = membaik).
+   * Tampilan: 2 kartu ringkasan (Paling konsisten & Paling sering terlewat), `BarChart` dua batang "Minggu Lalu" vs "Minggu Ini" (0 sampai 100%) dengan teks selisih berikon, grafik terlewat per hari, konsistensi tiap rutinitas, dan tombol **Minta saran ke Asisten**.
 8. **Aturan Input & Komponen UI Bersama (DRY):** aturan dan tampilan yang sebelumnya disalin di beberapa layar kini ditulis sekali:
    * **`Validators`** (`utils/validators.dart`) — satu-satunya sumber aturan input: `normalize`/`normalizeOptional`, `validateName`, `validatePhone`, `validateTargetValue`/`parseTargetValue`, `validateEmail`, `validatePassword` (minimal 6 karakter, tidak di-trim), `validatePasswordConfirmation`, dan `validateOtpCode` (tepat `otpLength` = 6 digit). Dipakai oleh Login, Register, Lupa Password, Masukkan Kode, Password Baru, `ProfileForm`, dan `HabitTargetFields`; tidak ada regex atau aturan panjang yang ditulis ulang di layar.
    * **`authInputDecoration()`** (`widgets/auth_input_decoration.dart`) — gaya `TextFormField` seragam untuk kelima layar autentikasi (Login, Register, Lupa Password, Masukkan Kode, Password Baru).
-   * **`AuthHeader`** (`widgets/auth_header.dart`) — header ikon + judul + deskripsi untuk layar Lupa Password, Masukkan Kode, dan Password Baru.
-   * **`showAppSnackBar()`** (`widgets/app_snackbar.dart`) — SnackBar seragam (merah untuk error, hijau untuk sukses) di semua layar.
+   * **`AuthPage`, `AuthHeader`, `SwingIn`** (`widgets/auth_header.dart`) — kerangka, judul, dan ayunan logo sekali jalan untuk semua layar autentikasi.
+   * **`showAppSnackBar()`** (`widgets/app_snackbar.dart`) — SnackBar seragam (merah untuk error, navy untuk lainnya) di semua layar.
+   * **`AppPanel`, `StateMessage`, `ShareBar`, judul halaman** (`widgets/page_parts.dart`) — wadah, pesan kosong/gagal, dan batang porsi yang sama di semua layar.
    * **`errorText()`** (`utils/error_text.dart`) — pesan error ramah tanpa awalan "Exception: "; dipakai UI dan `ProfileRepository`.
    * **Form rutinitas** — `habitInputDecoration()`, `HabitFieldLabel`, `HabitSheetHeader` (`widgets/habit_form_parts.dart`) dipakai form Tambah & Edit; tombol simpan form Tambah/Edit/Refleksi memakai `PrimaryButton`; sheet dibuka hanya lewat `AddHabitBottomSheet.show` / `EditHabitBottomSheet.show` (`showHabitFormSheet`, `widgets/habit_sheet.dart`).
-   * **`AppColors`** (`theme/app_colors.dart`) — palet warna satu sumber; tidak ada lagi `Color(0xFF1E293B)` atau konstanta `_navy`/`_lime` di layar.
+   * **`AppPalette` & `AppTheme`** (`theme/`) — palet terang & gelap satu sumber dan gaya semua komponen Material; layar tidak menulis kode warna sendiri.
+   * **`deleteHabitWithUndo` & `showHabitMenu`** (`widgets/habit_actions.dart`) — hapus dengan tombol "Batal" (kembali ke posisi semula) dan menu kartu (ketuk atau tekan lama).
    * Dijaga otomatis oleh `test/refactor_guard_test.dart` (P9).
-9. **Log Aplikasi (Tracing saat Aplikasi Berjalan):** `AppLogger` (`services/app_logger.dart`) disiapkan paling awal di `main()` dan mendengarkan `Logger.root` dari package `logging`, sehingga log aplikasi (`rutinku.<area>`, mis. `rutinku.auth`, `rutinku.habit`, `rutinku.sync`, `rutinku.notifikasi`) dan log internal Supabase (`supabase.*`) tercatat di satu tempat.
+9. **Kalender Balok 3D:** `BlockCalendar` (`widgets/blocks/block_calendar.dart`) menggambar 28 hari terakhir sebagai 4 × 7 balok dengan `CustomPainter`; hitungan proyeksi, urutan gambar, dan pencahayaannya ada di `block_geometry.dart`. Geser untuk memutar, ketuk balok atau pakai tombol panah untuk memilih hari; pembaca layar mendapat nilai tiap hari ("Kemarin: 3 dari 5 selesai"). Semua animasi memeriksa `reduceMotion(context)` dan berhenti sendiri. `WeekBlocks` (7 hari di kartu), `BlockCheckButton` (tombol check-in), dan `BlockFigure` (ilustrasi keadaan kosong) memakai bentuk yang sama.
+10. **Asisten (di perangkat):** `AssistantScreen` (tab keempat **Asisten**) → `AssistantNotifier` → **`AssistantService`** (`services/assistant_service.dart`), kelas Dart murni berbasis aturan. Tidak memakai internet, API key, atau model bahasa; percakapan hanya di memori dan hilang saat aplikasi ditutup atau logout.
+   * `reply(question)` mengenali nama rutinitas atau topik (hari ini, besok, ringkasan minggu, hari terlewat, konsisten, perlu perhatian, saran, hari beruntun, privasi) lalu menjawab dengan angka dari `AnalyticsService`. Pertanyaan di luar itu dijawab apa adanya: belum bisa.
+   * Saran (`AssistantProposal`) dibuat dari 28 hari sebelum hari ini, minimal 7 jadwal: turunkan target yang jarang tercapai, liburkan hari yang selalu gagal, pasang pengingat, atau kaitkan ke rutinitas terjaga yang jamnya berdekatan. Setiap saran menyebut buktinya.
+   * Tombol saran membuka form Edit yang sudah terisi (`proposal.applyTo(habit terbaru)`); data baru berubah setelah pengguna menekan **Simpan perubahan**.
+11. **Tema Terang & Gelap:** `themeModeProvider` (`notifiers/theme_mode_notifier.dart`): Sistem (bawaan), Terang, atau Gelap; dipilih di **Milikku** dan disimpan di `rutinku_theme_mode`. `main()` membacanya sebelum frame pertama agar tidak berkedip. Layar pembuka Android mengikuti tema sistem (`values-night/colors.xml`).
+12. **Log Aplikasi (Tracing saat Aplikasi Berjalan):** `AppLogger` (`services/app_logger.dart`) disiapkan paling awal di `main()` dan mendengarkan `Logger.root` dari package `logging`, sehingga log aplikasi (`rutinku.<area>`, mis. `rutinku.auth`, `rutinku.habit`, `rutinku.sync`, `rutinku.notifikasi`) dan log internal Supabase (`supabase.*`) tercatat di satu tempat.
    * Setiap baris (`waktu LEVEL [sumber] pesan`, diikuti error & maksimal 15 baris *stack trace*) dicetak ke logcat dan ditulis ke `rutinku_log.txt` di folder dokumen aplikasi; file dirotasi ke `rutinku_log.txt.1` saat melewati ±512 KB.
    * `installErrorHandlers()` memasang `FlutterError.onError` dan `PlatformDispatcher.instance.onError` sehingga error yang tidak tertangkap ikut tercatat (level SEVERE/SHOUT) tanpa menutup aplikasi. `logStartup()` mencatat versi (`package_info_plus`), mode build, dan versi OS di awal setiap sesi.
    * Level minimum **INFO**: log FINE/FINEST Supabase (berisi URL *deep link* dengan kode) tidak pernah tersimpan. Password, kode OTP, dan token tidak dicatat; email disamarkan dengan `AppLogger.maskEmail()`. Supabase diinisialisasi dengan `debug: false` agar log tidak tercetak ganda.
@@ -164,6 +182,7 @@ Keamanan & pembuatan baris (migration `create_users_profile_table`, Desember 202
 | `rutinku_data_owner` | ID akun pemilik data rutinitas lokal |
 | `<kunci>__<userId>` | Simpanan data akun lain yang sedang tidak login |
 | `sb-<project-ref>-auth-token` (secure storage) | Sesi login Supabase, terenkripsi Android Keystore |
+| `rutinku_theme_mode` | Pilihan tema: `system`, `light`, atau `dark` |
 | `rutinku_log.txt` (+ `.1`) | Log aplikasi berotasi di folder dokumen aplikasi |
 
 ## 7. Aturan Data
@@ -218,6 +237,9 @@ rutinku_flutter/
 │   │   ├── habit_notifier.dart           # AsyncNotifier kebiasaan (Optimistic UI, check-in, foto momen)
 │   │   ├── today_notifier.dart           # todayProvider: tanggal aktif, berganti otomatis saat 00:00 & resume
 │   │   ├── profile_notifier.dart         # ProfileNotifier (AsyncNotifier autoDispose): muat, retry, simpan profil
+│   │   ├── theme_mode_notifier.dart      # themeModeProvider: Sistem / Terang / Gelap, tersimpan di perangkat
+│   │   ├── assistant_notifier.dart       # Percakapan Asisten (hanya di memori)
+│   │   ├── nav_notifier.dart             # MainTab & bottomNavIndexProvider: tab yang sedang dibuka
 │   │   ├── sync_notifier.dart            # Notifier sinkronisasi cloud (Loading, Empty, Data, Error, Retry)
 │   │   └── auto_sync_notifier.dart       # Sinkron otomatis (debounce, restore awal, conflict, retry)
 │   │
@@ -225,20 +247,26 @@ rutinku_flutter/
 │   │   ├── app_logger.dart               # AppLogger: log ke logcat + file berotasi, penangkap error tak tertangkap
 │   │   ├── secure_session_storage.dart   # Sesi login Supabase terenkripsi (Keystore) + migrasi dari SharedPreferences
 │   │   ├── session_policy.dart           # Batas umur sesi/token: logout otomatis 7 hari setelah login
-│   │   ├── analytics_service.dart        # AnalyticsService: statistik kebiasaan (konsistensi, hari terlewat, komparasi mingguan)
+│   │   ├── analytics_service.dart        # AnalyticsService: statistik kebiasaan (per hari, konsistensi, hari terlewat, komparasi mingguan)
+│   │   ├── assistant_service.dart        # AssistantService: jawaban, ringkasan, & saran Asisten dari data lokal
 │   │   ├── auth_service.dart             # Pembungkus Supabase Auth (login, register, resetPassword, verifyRecoveryCode, updatePassword, pesan error)
 │   │   └── notification_service.dart     # Singleton flutter_local_notifications & konfigurasi timezone
 │   │
 │   ├── theme/
-│   │   └── app_colors.dart               # AppColors: palet warna satu sumber (navy, lime, background, slate100–700)
+│   │   ├── app_palette.dart              # AppPalette: semua warna tema terang & gelap (satu-satunya tempat kode warna)
+│   │   └── app_theme.dart                # AppTheme & AppRadius: ThemeData terang/gelap, huruf, radius, gaya status bar
 │   │
 │   ├── utils/                            # Utilitas pembantu (perangkat keras & aturan input)
 │   │   ├── camera_helper.dart            # Pengambilan & penyimpanan foto permanen (image_picker & path_provider)
+│   │   ├── date_id.dart                  # DateId: nama hari/bulan Indonesia, kunci tanggal, geser hari yang aman DST
+│   │   ├── habit_icon.dart               # Ikon rutinitas dari judul/kategorinya
+│   │   ├── mood.dart                     # Pilihan suasana hati (nilai tersimpan, label, ikon)
 │   │   ├── error_text.dart               # errorText(): pesan error ramah (tanpa "Exception: "), dipakai UI & repository
 │   │   └── validators.dart               # Aturan input terpusat (nama, telepon, target, email, password, konfirmasi, kode OTP)
 │   │
 │   ├── screens/                          # Halaman antarmuka utama (Presentation Layer)
-│   │   ├── analytics_screen.dart         # Halaman Analitik (kartu ringkasan & BarChart komparasi mingguan)
+│   │   ├── analytics_screen.dart         # Halaman Analitik (kartu ringkasan, komparasi mingguan, terlewat per hari, konsistensi)
+│   │   ├── assistant_screen.dart         # Halaman Asisten (pertanyaan, jawaban, saran yang membuka form Edit)
 │   │   ├── log_viewer_screen.dart        # Halaman Log Aplikasi (lihat, salin, hapus log)
 │   │   ├── reminder_screen.dart          # Halaman Pengingat (dibuka dari ikon lonceng Dashboard)
 │   │   ├── login_screen.dart             # Halaman Login (/login; tekan lama logo → Log Aplikasi)
@@ -246,14 +274,18 @@ rutinku_flutter/
 │   │   ├── forgot_password_screen.dart   # Halaman Lupa Password, kirim kode reset 6 digit (/forgot-password)
 │   │   ├── verify_reset_code_screen.dart # Halaman Masukkan Kode (verifyOTP recovery & kirim ulang kode)
 │   │   ├── update_password_screen.dart   # Halaman Password Baru setelah kode terverifikasi
-│   │   ├── main_screen.dart              # Kerangka navigasi bawah (Tugas, Kalender, Analitik, Milikku)
-│   │   ├── dashboard_screen.dart         # Halaman utama daftar kebiasaan, metrik harian, & Abadikan Momen
+│   │   ├── main_screen.dart              # Kerangka navigasi (Tugas, Kalender, Analitik, Asisten, Milikku)
+│   │   ├── dashboard_screen.dart         # Halaman utama: progres hari ini, kalender balok 3D, daftar kebiasaan, & Abadikan Momen
 │   │   ├── calendar_screen.dart          # Halaman kalender riwayat check-in & galeri momen harian
-│   │   ├── profile_screen.dart           # Halaman Profil: tampilkan state ProfileNotifier (loading, error+retry, kosong, form)
+│   │   ├── profile_screen.dart           # Halaman Milikku: pilihan tema, profil (loading, error+retry, kosong, form), pintasan
 │   │   ├── sync_screen.dart              # Halaman Cloud Sync (status akun, Backup, Restore, & Logout)
 │   │   └── template_screen.dart          # Halaman katalog templat kebiasaan siap pakai
 │   │
 │   └── widgets/                          # Komponen UI modular yang reusable
+│       ├── blocks/                       # Balok 3D: block_calendar, block_geometry, week_blocks, block_check_button, block_figure
+│       ├── month_grid.dart               # Kalender bulan/minggu di halaman Kalender (tiap tanggal = tombol dengan hasilnya)
+│       ├── page_parts.dart               # AppPanel, judul halaman, StateMessage, ShareBar
+│       ├── habit_actions.dart            # deleteHabitWithUndo & showHabitMenu
 │       ├── add_habit_bottom_sheet.dart   # Bottom sheet tambah kebiasaan & habit stacking
 │       ├── edit_habit_bottom_sheet.dart  # Bottom sheet ubah/hapus kebiasaan
 │       ├── reflection_bottom_sheet.dart  # Bottom sheet refleksi mood & mode istirahat
@@ -262,8 +294,8 @@ rutinku_flutter/
 │       ├── habit_form_parts.dart         # habitInputDecoration, HabitFieldLabel, HabitSheetHeader (form tambah & edit)
 │       ├── habit_sheet.dart              # showHabitFormSheet(): satu-satunya cara membuka sheet Tambah/Edit
 │       ├── schedule_days_field.dart      # Pilihan jadwal hari Sen–Min + preset (dipakai form tambah & edit)
-│       ├── app_snackbar.dart             # Helper SnackBar seragam (error merah / sukses hijau)
-│       ├── auth_header.dart              # Header bersama layar autentikasi (ikon, judul, deskripsi)
+│       ├── app_snackbar.dart             # Helper SnackBar seragam (error merah / lainnya navy)
+│       ├── auth_header.dart              # AuthPage, AuthHeader, SwingIn: kerangka & judul layar autentikasi
 │       ├── auth_input_decoration.dart    # Gaya input bersama semua layar autentikasi
 │       ├── profile_form.dart             # Form profil: input, validasi, loading simpan (memanggil ProfileNotifier.save)
 │       └── primary_button.dart           # Tombol aksi utama + status loading (layar autentikasi, Profil, form Tambah/Edit/Refleksi)
@@ -271,7 +303,15 @@ rutinku_flutter/
 ├── android/app/src/main/AndroidManifest.xml  # intent-filter deep link io.supabase.rutinku://login-callback/ (link verifikasi)
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (373 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (471 Unit & Widget Test)
+│   ├── support/app_harness.dart          # Pembungkus tes: tema, jam tetap, repository asli tanpa notifikasi
+│   ├── assistant_service_test.dart       # Asisten: topik, nama rutinitas, jawaban jujur, saran beserta buktinya
+│   ├── assistant_screen_test.dart        # Layar Asisten: tanya, lanjutan, saran → form Edit → simpan, hapus percakapan
+│   ├── block_calendar_test.dart          # Kalender balok: ketuk, tombol panah, pembaca layar, gerakan dikurangi
+│   ├── theme_contrast_test.dart          # Kontras WCAG AA kedua tema dihitung dari palet
+│   ├── theme_mode_test.dart              # Pilihan tema tersimpan & langsung berlaku
+│   ├── date_id_test.dart                 # DateId & ikon rutinitas
+│   ├── ui_overhaul_regression_test.dart  # Bug yang diperbaiki saat rombak tampilan (hitungan, menu, undo, kalender)
 │   ├── app_logger_test.dart              # Unit test AppLogger (format, file, rotasi, stack trace, log Supabase, sensor level & email)
 │   ├── log_viewer_screen_test.dart       # Widget test Log Aplikasi (tampil, salin, muat ulang, hapus dengan konfirmasi)
 │   ├── analytics_service_test.dart       # Unit test AnalyticsService (data mock, tanggal acuan tetap, hitungan matematis)
@@ -293,13 +333,13 @@ rutinku_flutter/
 │   ├── habit_card_overflow_test.dart     # Widget test HabitCard tidak overflow di layar sempit / huruf besar
 │   ├── habit_model_test.dart             # Unit test HabitRecord & HabitModel (serialisasi, check-in, progres, streak, progres mingguan)
 │   ├── habit_write_queue_test.dart       # Unit test antrian tulis HabitRepository: check-in cepat tidak saling menimpa (issue #6)
-│   ├── network_error_test.dart           # Izin INTERNET di manifest release + pesan error jaringan AuthService
+│   ├── network_error_test.dart           # Izin INTERNET di manifest release + pesan error jaringan & auth berbahasa Indonesia
 │   ├── secure_storage_test.dart          # Sesi login terenkripsi, migrasi token lama, manifest tanpa backup (P12)
 │   ├── persistence_test.dart             # P5: CRUD tetap tersimpan setelah aplikasi dibuka ulang (SharedPreferences)
 │   ├── primary_button_test.dart          # Widget test PrimaryButton (teks, loading, nonaktif)
 │   ├── project_review_test.dart          # Project review (P13): koreksi progres, pengingat setelah restore, habit stacking
 │   ├── reminder_screen_test.dart         # Widget test halaman Pengingat (urutan, status, form edit, izin, lonceng Dashboard)
-│   ├── reminder_skip_completed_test.dart # Unit test pengingat dilewati hari ini setelah rutinitas selesai (issue #7)
+│   ├── reminder_skip_completed_test.dart # Unit test pengingat dilewati hari ini setelah rutinitas selesai, diliburkan, atau dilewati (issue #7)
 │   ├── schedule_days_test.dart           # Jadwal per hari: model, streak, progres, analitik, alarm mingguan, form, kartu, Dashboard
 │   ├── today_notifier_test.dart          # Unit & widget test todayProvider (pergantian hari 00:00 & resume, streak putus) (issue #4)
 │   ├── validators_test.dart              # Unit test aturan input terpusat (nama, telepon, target, email, password)

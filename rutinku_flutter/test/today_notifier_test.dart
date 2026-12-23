@@ -80,21 +80,21 @@ void main() {
         (tester) async {
       var now = DateTime(2026, 11, 11, 22, 0);
       await tester.pumpWidget(_card(habit, () => now));
-      expect(find.text('2 hari'), findsOneWidget);
+      expect(find.text('2 hari beruntun', findRichText: true), findsOneWidget);
 
       // 12 Nov: belum check-in, streak tetap 2 (toleransi hari berjalan).
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       now = DateTime(2026, 11, 12, 8, 0);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
-      expect(find.text('2 hari'), findsOneWidget);
+      expect(find.text('2 hari beruntun', findRichText: true), findsOneWidget);
 
       // 13 Nov: 12 Nov terlewat -> streak putus dan label disembunyikan.
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       now = DateTime(2026, 11, 13, 8, 0);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
-      expect(find.text('2 hari'), findsNothing);
+      expect(find.text('2 hari beruntun', findRichText: true), findsNothing);
     });
   });
 }
@@ -121,7 +121,7 @@ Widget _card(HabitModel habit, Clock clock) {
     child: MaterialApp(
       home: Scaffold(
         body: SingleChildScrollView(
-          child: HabitCard(habit: habit, onToggle: () {}, onLongPress: () {}),
+          child: HabitCard(habit: habit, onToggle: () {}, onOpenMenu: () {}),
         ),
       ),
     ),

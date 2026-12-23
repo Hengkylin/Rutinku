@@ -9,7 +9,9 @@
 - **Check-in harian, mood refleksi, & streak** — tandai kebiasaan selesai, atur mode istirahat/refleksi mood, dan lihat perhitungan *streak* beruntun secara dinamis.
 - **Progressive Habit Tracking** — beri target angka harian & satuan (mis. 8 gelas); tambah progres dengan tombol **[+]** sampai target tercapai.
 - **Kamera / Visual Habit Journal ("Abadikan Momen")** — ambil foto bukti atau kenangan penyelesaian kebiasaan harian menggunakan kamera perangkat (`image_picker` & `path_provider`) yang disimpan ke penyimpanan aplikasi dan dapat dilihat pada riwayat kalender.
-- **Kalender / riwayat** — lihat riwayat check-in, catatan refleksi, dan foto momen per tanggal (`table_calendar`).
+- **Kalender balok 3D & riwayat** — 28 hari terakhir sebagai balok yang bisa diputar di Beranda; halaman Kalender menampilkan check-in, catatan refleksi, dan foto momen per tanggal.
+- **Asisten** — rangkuman dan saran rutinitas yang dihitung di perangkat, tanpa internet.
+- **Tema terang & gelap** — pilih Sistem, Terang, atau Gelap di tab Milikku.
 - **Habit Analytics** — kebiasaan paling konsisten (30 hari), hari yang paling sering terlewat (4 minggu), dan grafik batang komparasi minggu ini vs minggu lalu (`fl_chart`).
 - **Profil pengguna** — ubah nama (wajib, minimal 3 karakter) dan nomor telepon (opsional, angka minimal 10 digit); disimpan ke tabel Supabase `users` dan di-cache di perangkat.
 - **Penyimpanan lokal** — data kebiasaan disimpan secara persisten di perangkat dengan `SharedPreferences`.
@@ -71,19 +73,25 @@ flutter run -d <device_id>
 1. **Autentikasi (`LoginScreen` / `RegisterScreen` / `ForgotPasswordScreen` / `VerifyResetCodeScreen` / `UpdatePasswordScreen`):**
    - Jika belum masuk (`currentUser == null`), aplikasi otomatis menampilkan halaman **Login**.
    - **Daftar & verifikasi email:** pilih **"Belum punya akun? Daftar"**, isi email, password (minimal 6 karakter), dan konfirmasi password. Setelah berhasil, muncul dialog **"Cek Email Anda"**; tekan **Ke Halaman Login**, buka link verifikasi di email (link membuka aplikasi), lalu login. Jika link sudah kedaluwarsa atau sudah pernah dipakai, muncul SnackBar merah yang menjelaskannya.
-   - **Lupa password:** pilih **"Lupa Password?"** di halaman Login, isi email, lalu tekan **Kirim Kode Reset**. SnackBar hijau *"Kode reset telah dikirim ke email Anda"* muncul dan aplikasi pindah ke layar **Masukkan Kode**.
+   - **Lupa password:** pilih **"Lupa Password?"** di halaman Login, isi email, lalu tekan **Kirim Kode Reset**. SnackBar *"Kode reset telah dikirim ke email Anda"* muncul dan aplikasi pindah ke layar **Masukkan Kode**.
    - **Masukkan kode:** ketik **kode 6 digit** dari email terbaru, lalu tekan **Verifikasi Kode**. Kode salah/kedaluwarsa menampilkan SnackBar merah; tekan **Kirim ulang kode** untuk meminta kode baru (kode lama tidak berlaku lagi).
    - **Password baru:** isi **Password Baru** dan **Konfirmasi Password Baru** (minimal 6 karakter dan harus sama), tekan **Simpan Password**, lalu aplikasi kembali ke Beranda.
 2. **Manajemen Kebiasaan & Abadikan Momen (`DashboardScreen`):**
    - Tekan tombol **`+`** untuk memilih templat kebiasaan atau membuat kebiasaan kustom (beserta jam pengingat opsional).
-   - Isi **Target harian** (default 1) dan **Satuan** (opsional, mis. "gelas") untuk kebiasaan progresif. Kebiasaan dengan target > 1 menampilkan progres `n / target satuan` dan tombol **[+]** di kartunya; setiap progres berhasil ditambah muncul popup **"Mantap!"** (tutup dengan **Lanjutkan**); setelah target tercapai tombol berganti menjadi centang hijau. Target 1 tetap memakai tombol centang biasa.
+   - Isi **Target harian** (default 1) dan **Satuan** (opsional, mis. "gelas") untuk kebiasaan progresif. Kebiasaan dengan target > 1 menampilkan progres `n / target satuan` dan tombol **[+]** di kartunya; popup **"Target tercapai"** muncul sekali saat target terpenuhi (tutup dengan **Lanjutkan**), lalu tombol berganti menjadi centang hijau. Target 1 tetap memakai tombol centang biasa.
+   - Ketuk kartu kebiasaan (atau tekan lama) untuk membuka menu **Catat Refleksi / Status**, **Edit Kebiasaan**, dan **Hapus Kebiasaan**.
+   - Geser kalender balok di atas daftar untuk memutarnya; ketuk satu balok untuk melihat hasil hari itu.
    - Ketuk ikon kamera pada kartu kebiasaan untuk menjalankan fitur **Abadikan Momen** (*Visual Habit Journal*) menggunakan kamera perangkat.
 3. **Cloud Sync (`SyncScreen`):**
    - Ketuk ikon *cloud sync* di bagian atas Dashboard untuk melihat data di Supabase, melakukan **Backup Data Lokal ke Cloud**, **Restore Cloud ke Perangkat Ini**, atau **Logout**.
 4. **Analitik (`AnalyticsScreen`):**
-   - Buka tab **Analitik** di navigasi bawah untuk melihat kartu **Kebiasaan Paling Konsisten** dan **Hari Sering Terlewat**, serta grafik **Komparasi Mingguan** dengan teks selisih (mis. `+17,9% dari minggu lalu`, hijau jika naik dan merah jika turun).
+   - Buka tab **Analitik** di navigasi bawah untuk melihat kartu **Paling konsisten** dan **Paling sering terlewat**, serta grafik **Apakah minggu ini membaik?** dengan teks selisih (mis. `+17,9% dari minggu lalu`, hijau jika naik dan merah jika turun).
    - Jika belum ada kebiasaan, halaman menampilkan pesan kosong.
-5. **Profil (`ProfileScreen`):**
+5. **Asisten (`AssistantScreen`):**
+   - Buka tab **Asisten**, ketuk salah satu pertanyaan atau ketik sendiri, mis. *"gimana progres lari?"* atau *"beri saran"*.
+   - Ketuk sebuah saran untuk membuka form Edit yang sudah terisi, periksa, lalu tekan **Simpan perubahan**.
+6. **Profil & Tema (`ProfileScreen`):**
+   - Pilih **Sistem**, **Terang**, atau **Gelap** di bagian **Tema**.
    - Buka tab **Milikku** di navigasi bawah, isi **Nama Lengkap** dan **Nomor Telepon (Opsional)**, lalu tekan **Simpan**.
    - Input yang tidak valid langsung ditandai di bawah field; jika penyimpanan gagal, pesan error tampil di SnackBar merah.
 
@@ -144,8 +152,14 @@ Konfigurasi berikut sudah diterapkan di project (tidak perlu diubah manual):
 ## 6. Pengujian Otomatis & Analisis Kode
 
 ```bash
-# Seluruh unit test & widget test (373 test)
+# Seluruh unit test & widget test (471 test)
 flutter test
+
+# Pengujian tampilan baru: kontras kedua tema, pilihan tema, kalender balok 3D, & bug yang diperbaiki
+flutter test test/theme_contrast_test.dart test/theme_mode_test.dart test/block_calendar_test.dart test/ui_overhaul_regression_test.dart
+
+# Pengujian Asisten: analisis, saran beserta buktinya, & layar percakapan
+flutter test test/assistant_service_test.dart test/assistant_screen_test.dart
 
 # Pengujian sistem log: AppLogger (file, rotasi, error & stack trace, log Supabase, sensor data) & layar Log Aplikasi
 flutter test test/app_logger_test.dart test/log_viewer_screen_test.dart

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:rutinku_flutter/theme/app_palette.dart';
 import 'package:rutinku_flutter/models/habit_model.dart';
 import 'package:rutinku_flutter/repositories/habit_repository.dart';
 import 'package:rutinku_flutter/screens/analytics_screen.dart';
@@ -88,7 +89,7 @@ void main() {
       find.byKey(const Key('analytics_weekly_delta')),
     );
     expect(delta.data, '+100% dari minggu lalu');
-    expect(delta.style?.color, const Color(0xFF16A34A));
+    expect(delta.style?.color, AppPalette.light.success);
   });
 
   group('layar sempit (issue #8)', () {

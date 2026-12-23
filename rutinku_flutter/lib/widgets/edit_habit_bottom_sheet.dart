@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import '../utils/validators.dart';
+import '../theme/app_palette.dart';
 import 'app_snackbar.dart';
+import 'habit_actions.dart';
 import 'habit_form_parts.dart';
 import 'habit_sheet.dart';
 import 'habit_target_fields.dart';
@@ -15,13 +17,23 @@ import 'schedule_days_field.dart';
 class EditHabitBottomSheet extends ConsumerStatefulWidget {
   final HabitModel habit;
 
-  /// Membuka form Edit untuk [habit] (lihat [showHabitFormSheet]).
-  static Future<void> show(BuildContext context, HabitModel habit) =>
-      showHabitFormSheet(context, EditHabitBottomSheet(habit: habit));
+  /// Keterangan pengganti di bawah judul, mis. alasan usulan dari Asisten.
+  final String? note;
+
+  /// Membuka form Edit untuk [habit] (lihat [showHabitFormSheet]). Asisten
+  /// mengirim [habit] yang sudah berisi usulannya; tidak ada yang tersimpan
+  /// sampai pengguna menekan "Simpan perubahan".
+  static Future<void> show(
+    BuildContext context,
+    HabitModel habit, {
+    String? note,
+  }) =>
+      showHabitFormSheet(context, EditHabitBottomSheet(habit: habit, note: note));
 
   const EditHabitBottomSheet({
     super.key,
     required this.habit,
+    this.note,
   });
 
   /// Rutinitas yang boleh dipilih sebagai pemicu (habit stacking) untuk
@@ -140,15 +152,14 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
   }
 
   Future<void> _confirmDelete() async {
+    final palette = AppPalette.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
         title: const Text('Hapus Kebiasaan?'),
         content: Text(
-          'Apakah kamu yakin ingin menghapus "${widget.habit.title}"? Tindakan ini dapat dibatalkan.',
+          '"${widget.habit.title}" dan seluruh riwayatnya akan dihapus. '
+          'Kamu masih bisa membatalkannya lewat pesan yang muncul setelah ini.',
         ),
         actions: [
           TextButton(
@@ -157,11 +168,8 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              backgroundColor: palette.dangerFill,
+              foregroundColor: palette.onDangerFill,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Hapus'),
@@ -170,39 +178,18 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
       ),
     );
 
-    if (confirmed == true && mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-      final habitToDelete = widget.habit;
-      Navigator.pop(context); // Tutup bottom sheet
+    if (confirmed != true || !mounted) return;
 
-      try {
-        await ref
-            .read(habitNotifierProvider.notifier)
-            .deleteHabit(habitToDelete.id);
-
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text('${habitToDelete.title} berhasil dihapus'),
-            duration: const Duration(seconds: 3),
-            action: SnackBarAction(
-              label: 'Batal',
-              onPressed: () {
-                ref
-                    .read(habitNotifierProvider.notifier)
-                    .restoreHabit(habitToDelete);
-              },
-            ),
-          ),
-        );
-      } catch (e) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(errorText(e)),
-            backgroundColor: Colors.red.shade600,
-          ),
-        );
-      }
-    }
+    // Yang dihapus (dan dikembalikan oleh "Batal") adalah data tersimpan,
+    // bukan widget.habit, yang bisa berisi usulan Asisten yang belum disimpan.
+    final stored = ref
+        .read(habitNotifierProvider)
+        .value
+        ?.where((h) => h.id == widget.habit.id)
+        .firstOrNull;
+    final deletion = deleteHabitWithUndo(context, ref, stored ?? widget.habit);
+    Navigator.pop(context); // Tutup bottom sheet
+    await deletion;
   }
 
   @override
@@ -218,17 +205,17 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
       // Geser daftar untuk menutup keyboard (P8: keyboard-safe).
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Form(
           key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const HabitSheetHeader(
-                overline: 'UBAH RUTINITAS',
+              HabitSheetHeader(
                 title: 'Edit kebiasaan',
-                subtitle: 'Sesuaikan detail rutinitas agar tetap relevan dengan harimu.',
+                subtitle: widget.note ??
+                    'Target dan jadwal baru juga dipakai menghitung riwayat.',
               ),
               const SizedBox(height: 24),
 
@@ -264,7 +251,7 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
               const SizedBox(height: 18),
 
               // 3. Tautkan dengan Rutinitas (Habit Stacking)
-              const HabitFieldLabel('Tautkan dengan Rutinitas (Habit Stacking)'),
+              const HabitFieldLabel('Dikerjakan sesudah (opsional)'),
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
                 // Dibuat ulang saat daftar rutinitas berubah (mis. baru
@@ -275,6 +262,7 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
                   availableParents,
                 ),
                 isExpanded: true,
+                style: Theme.of(context).textTheme.bodyLarge,
                 decoration: habitInputDecoration(hintText: 'Pilih rutinitas pemicu'),
                 items: [
                   const DropdownMenuItem<String?>(
@@ -307,7 +295,7 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
               ScheduleDaysField(
                 initialDays: _scheduledDays,
                 enabled: !_isSubmitting,
-                onChanged: (days) => _scheduledDays = days,
+                onChanged: (days) => setState(() => _scheduledDays = days),
               ),
               const SizedBox(height: 18),
 
@@ -317,6 +305,7 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
               ReminderTimeField(
                 controller: _reminderController,
                 enabled: !_isSubmitting,
+                scheduledDays: _scheduledDays,
                 decoration: habitInputDecoration(),
               ),
               const SizedBox(height: 28),
@@ -335,23 +324,13 @@ class _EditHabitBottomSheetState extends ConsumerState<EditHabitBottomSheet> {
               // Tombol Hapus Kebiasaan
               SizedBox(
                 width: double.infinity,
-                height: 48,
                 child: TextButton.icon(
                   style: TextButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    foregroundColor: AppPalette.of(context).danger,
                   ),
                   onPressed: _isSubmitting ? null : _confirmDelete,
                   icon: const Icon(Icons.delete_outline, size: 20),
-                  label: const Text(
-                    'Hapus kebiasaan',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  label: const Text('Hapus kebiasaan'),
                 ),
               ),
             ],

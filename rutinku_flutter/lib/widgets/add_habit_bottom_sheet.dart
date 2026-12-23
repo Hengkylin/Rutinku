@@ -113,7 +113,7 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
       // Geser daftar untuk menutup keyboard (P8: keyboard-safe).
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Form(
           key: _formKey,
           child: Column(
@@ -121,9 +121,8 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const HabitSheetHeader(
-                overline: 'RUTINITAS BARU',
                 title: 'Tambah kebiasaan',
-                subtitle: 'Mulai rutinitas baru untuk mendukung hari-harimu.',
+                subtitle: 'Cukup isi nama. Sisanya bisa diubah kapan saja.',
               ),
               const SizedBox(height: 24),
 
@@ -134,7 +133,7 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
                 controller: _titleController,
                 enabled: !_isSubmitting,
                 decoration:
-                    habitInputDecoration(hintText: 'Contoh: Minum 2L Air'),
+                    habitInputDecoration(hintText: 'Contoh: Minum air'),
                 validator: Validators.validateHabitTitle,
               ),
               const SizedBox(height: 18),
@@ -159,11 +158,12 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
               const SizedBox(height: 18),
 
               // 3. Tautkan dengan Rutinitas (Habit Stacking)
-              const HabitFieldLabel('Tautkan dengan Rutinitas (Habit Stacking)'),
+              const HabitFieldLabel('Dikerjakan sesudah (opsional)'),
               const SizedBox(height: 8),
               DropdownButtonFormField<String?>(
                 initialValue: _selectedParentHabitId,
                 isExpanded: true,
+                style: Theme.of(context).textTheme.bodyLarge,
                 decoration: habitInputDecoration(hintText: 'Pilih rutinitas pemicu'),
                 items: [
                   const DropdownMenuItem<String?>(
@@ -196,7 +196,7 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
               ScheduleDaysField(
                 initialDays: _scheduledDays,
                 enabled: !_isSubmitting,
-                onChanged: (days) => _scheduledDays = days,
+                onChanged: (days) => setState(() => _scheduledDays = days),
               ),
               const SizedBox(height: 18),
 
@@ -206,6 +206,7 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
               ReminderTimeField(
                 controller: _reminderController,
                 enabled: !_isSubmitting,
+                scheduledDays: _scheduledDays,
                 decoration: habitInputDecoration(),
               ),
               const SizedBox(height: 28),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../models/habit_model.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_theme.dart';
+import '../utils/date_id.dart';
 
 /// Pilihan hari jadwal rutinitas (Sen..Min), dipakai bersama oleh form
 /// tambah dan edit rutinitas.
@@ -63,8 +65,6 @@ class ScheduleDaysField extends StatelessWidget {
             label: Text(label),
             selected: active,
             showCheckmark: false,
-            visualDensity: VisualDensity.compact,
-            selectedColor: AppColors.slate200,
             onSelected: enabled ? (_) => setDays(days) : null,
           );
         }
@@ -72,29 +72,36 @@ class ScheduleDaysField extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (var day = 1; day <= 7; day++)
-                  FilterChip(
-                    key: Key('schedule_day_$day'),
-                    label: Text(HabitModel.dayShortNames[day - 1]),
-                    selected: selected.contains(day),
-                    showCheckmark: false,
-                    selectedColor: AppColors.lime,
-                    onSelected: enabled
-                        ? (on) => setDays(on
-                            ? [...selected, day]
-                            : selected.where((d) => d != day))
-                        : null,
-                  ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // Tujuh hari sebaris bila tiap tombol masih nyaman disentuh;
+                // di layar sempit turun menjadi dua baris.
+                const gap = 4.0;
+                final fit = (constraints.maxWidth - 6 * gap) / 7;
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (var day = 1; day <= 7; day++)
+                      _DayToggle(
+                        key: Key('schedule_day_$day'),
+                        day: day,
+                        width: fit >= 42 ? fit : 56,
+                        selected: selected.contains(day),
+                        onChanged: enabled
+                            ? (on) => setDays(on
+                                ? [...selected, day]
+                                : selected.where((d) => d != day))
+                            : null,
+                      ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
-              runSpacing: 6,
+              runSpacing: 2,
               children: [
                 preset('schedule_preset_daily', 'Setiap hari', allDays),
                 preset('schedule_preset_weekdays', 'Hari kerja', weekdays),
@@ -105,16 +112,68 @@ class ScheduleDaysField extends StatelessWidget {
             Text(
               state.hasError ? state.errorText! : summary(selected),
               key: const Key('schedule_days_summary'),
-              style: TextStyle(
-                fontSize: 12,
-                color: state.hasError
-                    ? Theme.of(context).colorScheme.error
-                    : AppColors.slate500,
-              ),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: state.hasError
+                        ? AppPalette.of(context).danger
+                        : AppPalette.of(context).muted,
+                  ),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+class _DayToggle extends StatelessWidget {
+  const _DayToggle({
+    super.key,
+    required this.day,
+    required this.width,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final int day;
+  final double width;
+  final bool selected;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: DateId.days[day - 1],
+      excludeSemantics: true,
+      onTap: onChanged == null ? null : () => onChanged!(!selected),
+      child: Material(
+        color: selected ? p.primary : p.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.control),
+          side: BorderSide(color: selected ? p.primary : p.control),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onChanged == null ? null : () => onChanged!(!selected),
+          child: SizedBox(
+            width: width,
+            height: 48,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  HabitModel.dayShortNames[day - 1],
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: selected ? p.onPrimary : p.ink,
+                      ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

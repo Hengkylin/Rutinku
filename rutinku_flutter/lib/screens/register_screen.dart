@@ -5,10 +5,11 @@ import '../routes/app_routes.dart';
 import '../services/auth_service.dart';
 import '../utils/validators.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
+import '../widgets/blocks/block_figure.dart';
 import '../widgets/primary_button.dart';
 import 'main_screen.dart';
-import '../theme/app_colors.dart';
 
 /// Halaman Registrasi akun baru berbasis Supabase Auth.
 class RegisterScreen extends StatefulWidget {
@@ -21,7 +22,6 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -52,11 +52,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         key: const Key('register_verify_email_dialog'),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        icon: const Icon(
+        icon: const BlockFigure.icon(
           Icons.mark_email_unread_outlined,
-          size: 40,
-          color: AppColors.navy,
+          size: 96,
         ),
         title: const Text('Cek Email Anda'),
         content: Text(
@@ -68,13 +66,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         actions: [
           ElevatedButton(
             key: const Key('register_verify_email_ok'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.navy,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text('Ke Halaman Login'),
           ),
@@ -126,191 +117,101 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: AppColors.navy,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.navy.withValues(alpha: 0.25),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.person_add_alt_1_rounded,
-                        size: 44,
-                        color: AppColors.lime,
-                      ),
-                    ),
+    return AuthPage(
+      showBack: false,
+      children: [
+        const AuthHeader(
+          icon: Icons.person_add_alt_1_rounded,
+          title: 'Buat Akun Baru',
+          subtitle: 'Dengan akun, rutinitasmu punya cadangan di cloud dan bisa '
+              'dibuka lagi saat ganti HP.',
+        ),
+        const SizedBox(height: 28),
+        Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  key: const Key('register_email_field'),
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  textInputAction: TextInputAction.next,
+                  enabled: !_isLoading,
+                  decoration: authInputDecoration(
+                    'Email',
+                    Icons.email_outlined,
                   ),
-                  const SizedBox(height: 24),
-                  const Text(
-                    'Buat Akun Baru',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Daftar sekarang agar progres kebiasaanmu aman tersimpan di cloud.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey.shade600,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.grey.shade200),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TextFormField(
-                            key: const Key('register_email_field'),
-                            controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            autofillHints: const [AutofillHints.email],
-                            textInputAction: TextInputAction.next,
-                            enabled: !_isLoading,
-                            decoration: authInputDecoration(
-                              'Email',
-                              Icons.email_outlined,
-                            ),
-                            validator: Validators.validateEmail,
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            key: const Key('register_password_field'),
-                            controller: _passwordController,
-                            obscureText: _obscurePassword,
-                            autofillHints: const [AutofillHints.newPassword],
-                            textInputAction: TextInputAction.next,
-                            enabled: !_isLoading,
-                            decoration: authInputDecoration(
-                              'Password',
-                              Icons.lock_outline_rounded,
-                              suffix: IconButton(
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  color: AppColors.slate500,
-                                ),
-                                onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                ),
-                              ),
-                            ),
-                            validator: Validators.validatePassword,
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            key: const Key('register_confirm_password_field'),
-                            controller: _confirmPasswordController,
-                            obscureText: _obscureConfirmPassword,
-                            autofillHints: const [AutofillHints.newPassword],
-                            textInputAction: TextInputAction.done,
-                            enabled: !_isLoading,
-                            onFieldSubmitted: (_) => _handleRegister(),
-                            decoration: authInputDecoration(
-                              'Konfirmasi Password',
-                              Icons.verified_user_outlined,
-                              suffix: IconButton(
-                                icon: Icon(
-                                  _obscureConfirmPassword
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  color: AppColors.slate500,
-                                ),
-                                onPressed: () => setState(
-                                  () => _obscureConfirmPassword =
-                                      !_obscureConfirmPassword,
-                                ),
-                              ),
-                            ),
-                            validator: (value) =>
-                                Validators.validatePasswordConfirmation(
-                              value,
-                              _passwordController.text,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          PrimaryButton(
-                            key: const Key('register_submit_button'),
-                            text: 'Register',
-                            isLoading: _isLoading,
-                            onPressed: _isLoading ? null : _handleRegister,
-                          ),
-                        ],
+                  validator: Validators.validateEmail,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  key: const Key('register_password_field'),
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.next,
+                  enabled: !_isLoading,
+                  decoration: authInputDecoration(
+                    'Password',
+                    Icons.lock_outline_rounded,
+                    suffix: PasswordVisibilityButton(
+                      obscured: _obscurePassword,
+                      onPressed: () => setState(
+                        () => _obscurePassword = !_obscurePassword,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  Center(
-                    child: TextButton(
-                      key: const Key('register_login_link'),
-                      onPressed: _isLoading ? null : _goToLogin,
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.navy,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                      ),
-                      child: const Text(
-                        'Sudah punya akun? Login',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
+                  validator: Validators.validatePassword,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  key: const Key('register_confirm_password_field'),
+                  controller: _confirmPasswordController,
+                  obscureText: _obscureConfirmPassword,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.done,
+                  enabled: !_isLoading,
+                  onFieldSubmitted: (_) => _handleRegister(),
+                  decoration: authInputDecoration(
+                    'Konfirmasi Password',
+                    Icons.lock_outline_rounded,
+                    suffix: PasswordVisibilityButton(
+                      obscured: _obscureConfirmPassword,
+                      onPressed: () => setState(
+                        () => _obscureConfirmPassword =
+                            !_obscureConfirmPassword,
                       ),
                     ),
                   ),
-                ],
-              ),
+                  validator: (value) =>
+                      Validators.validatePasswordConfirmation(
+                    value,
+                    _passwordController.text,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                PrimaryButton(
+                  key: const Key('register_submit_button'),
+                  text: 'Register',
+                  isLoading: _isLoading,
+                  onPressed: _handleRegister,
+                ),
+              ],
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 14),
+        TextButton(
+          key: const Key('register_login_link'),
+          onPressed: _isLoading ? null : _goToLogin,
+          child: const Text('Sudah punya akun? Login'),
+        ),
+      ],
     );
   }
 }
-

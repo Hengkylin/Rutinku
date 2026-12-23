@@ -1,5 +1,6 @@
 import 'dart:convert';
-import 'package:intl/intl.dart';
+
+import '../utils/date_id.dart';
 
 class HabitRecord {
   final String date; // Format: yyyy-MM-dd
@@ -25,7 +26,9 @@ class HabitRecord {
     String? date,
     String? status,
     String? mood,
+    bool clearMood = false,
     String? note,
+    bool clearNote = false,
     String? momentImagePath,
     bool clearMomentImagePath = false,
     int? currentValue,
@@ -33,8 +36,8 @@ class HabitRecord {
     return HabitRecord(
       date: date ?? this.date,
       status: status ?? this.status,
-      mood: mood ?? this.mood,
-      note: note ?? this.note,
+      mood: clearMood ? null : (mood ?? this.mood),
+      note: clearNote ? null : (note ?? this.note),
       momentImagePath: clearMomentImagePath
           ? null
           : (momentImagePath ?? this.momentImagePath),
@@ -103,15 +106,7 @@ class HabitModel {
   final List<int> scheduledDays;
 
   /// Nama hari singkat sesuai `DateTime.weekday` (indeks 0 = Senin).
-  static const List<String> dayShortNames = [
-    'Sen',
-    'Sel',
-    'Rab',
-    'Kam',
-    'Jum',
-    'Sab',
-    'Min',
-  ];
+  static const List<String> dayShortNames = DateId.daysShort;
 
   HabitModel({
     required this.id,
@@ -169,8 +164,7 @@ class HabitModel {
     return parts.join(', ');
   }
 
-  static String _dateKey(DateTime date) =>
-      DateFormat('yyyy-MM-dd').format(date);
+  static String _dateKey(DateTime date) => DateId.key(date);
 
   /// Selesai jika: target 1 → status record 'completed';
   /// target > 1 → `currentValue` record sudah mencapai target.
@@ -182,6 +176,12 @@ class HabitModel {
   }
 
   bool isRestOn(DateTime date) => getRecordOn(date)?.status == 'rest';
+
+  /// Sudah diputuskan pada [date]: selesai, diliburkan, atau dilewati.
+  /// Tidak ada lagi yang perlu diingatkan untuk hari itu.
+  bool isSettledOn(DateTime date) =>
+      isCompletedOn(date) ||
+      const {'rest', 'skipped'}.contains(getRecordOn(date)?.status);
 
   HabitRecord? getRecordOn(DateTime date) {
     final dateStr = _dateKey(date);
@@ -273,6 +273,76 @@ class HabitModel {
     return copyWith(records: updatedRecords);
   }
 
+  /// Mengembalikan salinan habit dengan detail record tanggal [date] diubah
+  /// (refleksi: status, mood, catatan, foto). Argumen `null` = biarkan apa
+  /// adanya; pakai [clearMood] / [clearNote] untuk mengosongkan.
+  /// Status 'completed' pada habit progresif ikut mengisi `currentValue`
+  /// sampai target, karena "selesai" dihitung dari angka itu.
+  /// Dipakai bersama oleh notifier (optimistic UI) dan repository (persisten).
+  HabitModel withRecordDetails(
+    DateTime date, {
+    String? status,
+    String? mood,
+    bool clearMood = false,
+    String? note,
+    bool clearNote = false,
+    String? momentImagePath,
+  }) {
+    final dateStr = _dateKey(date);
+    final updatedRecords = List<HabitRecord>.from(records);
+    final index = updatedRecords.indexWhere((r) => r.date == dateStr);
+
+    var record = index == -1
+        ? HabitRecord(
+            date: dateStr,
+            status: status ?? 'completed',
+            mood: mood,
+            note: note,
+            momentImagePath: momentImagePath,
+          )
+        : updatedRecords[index].copyWith(
+            status: status,
+            mood: mood,
+            clearMood: clearMood,
+            note: note,
+            clearNote: clearNote,
+            momentImagePath: momentImagePath,
+          );
+    if (status == 'completed' &&
+        targetValue > 1 &&
+        record.currentValue < targetValue) {
+      record = record.copyWith(currentValue: targetValue);
+    } else if (status != null &&
+        status != 'completed' &&
+        targetValue > 1 &&
+        record.currentValue >= targetValue) {
+      // Sebaliknya: dibatalkan, dilewati, atau diliburkan setelah target
+      // tercapai. Tanpa ini rutinitas tetap terhitung selesai.
+      record = record.copyWith(currentValue: 0);
+    }
+
+    if (index == -1) {
+      updatedRecords.add(record);
+    } else {
+      updatedRecords[index] = record;
+    }
+    return copyWith(records: updatedRecords);
+  }
+
+  /// Mengembalikan salinan habit dengan foto momen pada tanggal [date].
+  /// Untuk habit biasa foto sekaligus menandai selesai. Habit progresif yang
+  /// belum mencapai target tetap 'pending': foto bukan progres.
+  /// Dipakai bersama oleh notifier (optimistic UI) dan repository (persisten).
+  HabitModel withMomentImage(DateTime date, String imagePath) {
+    final value = getRecordOn(date)?.currentValue ?? 0;
+    final done = targetValue <= 1 || value >= targetValue;
+    return withRecordDetails(
+      date,
+      status: done ? 'completed' : (getRecordOn(date)?.status ?? 'pending'),
+      momentImagePath: imagePath,
+    );
+  }
+
   int get streakCount => streakCountOn(DateTime.now());
 
   /// Streak dihitung mundur dari tanggal [date] (bukan selalu hari ini),
@@ -282,7 +352,7 @@ class HabitModel {
     DateTime checkDate = date;
     // Jika hari ini belum selesai atau sedang libur, toleransi mundur mulai dari kemarin
     if (!isCompletedOn(checkDate)) {
-      checkDate = checkDate.subtract(const Duration(days: 1));
+      checkDate = DateId.shift(checkDate, -1);
     }
     // Hitung mundur terus: selesai -> streak++; libur (rest) atau hari yang
     // tidak dijadwalkan -> jembatani tanpa memutus streak. Jadwal tidak
@@ -292,7 +362,7 @@ class HabitModel {
       final done = isCompletedOn(checkDate);
       if (!done && !isRestOn(checkDate) && isScheduledOn(checkDate)) break;
       if (done) streak++;
-      checkDate = checkDate.subtract(const Duration(days: 1));
+      checkDate = DateId.shift(checkDate, -1);
     }
     return streak;
   }
@@ -308,7 +378,7 @@ class HabitModel {
     int scheduled = 0;
     int completedDays = 0;
     for (int i = 0; i < 7; i++) {
-      final day = date.subtract(Duration(days: i));
+      final day = DateId.shift(date, -i);
       if (!isScheduledOn(day)) continue;
       scheduled++;
       if (isCompletedOn(day)) completedDays++;

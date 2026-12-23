@@ -2,19 +2,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../notifiers/profile_notifier.dart';
+import '../notifiers/theme_mode_notifier.dart';
 import '../repositories/profile_repository.dart';
 import '../services/auth_service.dart';
+import '../theme/app_palette.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/page_parts.dart';
 import '../widgets/profile_form.dart';
 import 'log_viewer_screen.dart';
-import '../theme/app_colors.dart';
+import 'reminder_screen.dart';
+import 'sync_screen.dart';
 
-/// Halaman Profil. Hanya menampilkan state dari `profileNotifierProvider`:
-/// loading, error + "Coba Lagi", empty state (nama belum diisi), atau form
-/// berisi data profil. Logika simpan ada di `ProfileNotifier`.
+/// Tab "Milikku": akun, tema aplikasi, profil, dan pintu ke halaman
+/// pendukung. Bagian profil hanya menampilkan state dari
+/// `profileNotifierProvider`: loading, error + "Coba Lagi", empty state (nama
+/// belum diisi), atau form berisi data profil. Logika simpan ada di
+/// `ProfileNotifier`.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
-
 
   /// Email akun yang login, lewat [AuthService] (layar tidak mengakses
   /// Supabase langsung). `null` jika belum login / Supabase belum siap (tes).
@@ -31,39 +36,47 @@ class ProfileScreen extends ConsumerWidget {
     final profileState = ref.watch(profileNotifierProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'Profil Saya',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-          ),
-        ),
-        backgroundColor: AppColors.navy,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
+              constraints: const BoxConstraints(maxWidth: 560),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildAccountCard(_currentEmail),
-                  const SizedBox(height: 20),
+                  ScreenTitle(
+                    'Milikku',
+                    subtitle: _currentEmail ?? 'Belum masuk ke akun',
+                    padding: const EdgeInsets.only(top: 18, bottom: 16),
+                  ),
+                  const _ThemePicker(),
+                  const SizedBox(height: 22),
                   profileState.when(
-                    loading: _buildLoading,
-                    error: (error, _) => _buildError(ref, error),
+                    loading: () => const Padding(
+                      key: Key('profile_loading'),
+                      padding: EdgeInsets.symmetric(vertical: 48),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: 'Memuat profil',
+                        ),
+                      ),
+                    ),
+                    error: (error, _) => AppPanel(
+                      key: const Key('profile_error_state'),
+                      child: StateMessage.error(
+                        message: errorText(error),
+                        icon: Icons.cloud_off_rounded,
+                        retryKey: const Key('profile_retry_button'),
+                        onRetry: () =>
+                            ref.read(profileNotifierProvider.notifier).retry(),
+                      ),
+                    ),
                     data: (profile) => _buildForm(context, profile),
                   ),
-                  const SizedBox(height: 20),
-                  _buildLogEntry(context),
+                  const SizedBox(height: 22),
+                  _buildLinks(context),
                 ],
               ),
             ),
@@ -73,65 +86,25 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  // 1. Initial loading
-  Widget _buildLoading() {
-    return const Padding(
-      key: Key('profile_loading'),
-      padding: EdgeInsets.symmetric(vertical: 48),
-      child: Center(child: CircularProgressIndicator()),
-    );
-  }
-
-  // 4. Error state + retry
-  Widget _buildError(WidgetRef ref, Object error) {
-    return _card(
-      key: const Key('profile_error_state'),
-      child: Column(
-        children: [
-          const Icon(Icons.cloud_off_rounded, color: Colors.red, size: 44),
-          const SizedBox(height: 12),
-          Text(
-            errorText(error),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.slate600),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            key: const Key('profile_retry_button'),
-            onPressed: () =>
-                ref.read(profileNotifierProvider.notifier).retry(),
-            icon: const Icon(Icons.refresh),
-            label: const Text('Coba Lagi'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 2. Data dimuat & 3. Empty state (nama belum diisi) + 5/6. form
   Widget _buildForm(BuildContext context, ProfileData profile) {
-    return _card(
+    final p = AppPalette.of(context);
+    return AppPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (profile.isEmpty)
-            Container(
+            Padding(
               key: const Key('profile_empty_state'),
-              margin: const EdgeInsets.only(bottom: 16),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF9C3),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Row(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(
                 children: [
-                  Icon(Icons.info_outline_rounded, color: Color(0xFF854D0E)),
-                  SizedBox(width: 10),
+                  Icon(Icons.info_outline_rounded, color: p.warning),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Profil belum diisi. Lengkapi nama agar sapaan di '
-                      'aplikasi memakai namamu.',
-                      style: TextStyle(color: Color(0xFF854D0E)),
+                      'Profil belum diisi. Isi nama agar sapaan di tab Tugas '
+                      'memakai namamu.',
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),
                 ],
@@ -148,99 +121,97 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _card({Key? key, required Widget child}) {
-    return Container(
-      key: key,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+  Widget _buildLinks(BuildContext context) {
+    ListTile link({
+      required Key key,
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required WidgetBuilder builder,
+    }) =>
+        ListTile(
+          key: key,
+          leading: Icon(icon),
+          title: Text(title),
+          subtitle: Text(subtitle),
+          trailing: Icon(
+            Icons.chevron_right_rounded,
+            color: AppPalette.of(context).muted,
           ),
-        ],
-      ),
-      child: child,
-    );
-  }
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: builder),
+          ),
+        );
 
-  Widget _buildAccountCard(String? email) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.navy,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
+    return AppPanel(
+      padding: EdgeInsets.zero,
+      child: Column(
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(
-              color: AppColors.lime,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.person_rounded, color: AppColors.navy, size: 30),
+          link(
+            key: const Key('profile_sync_entry'),
+            icon: Icons.cloud_sync_outlined,
+            title: 'Cloud Sync',
+            subtitle: 'Cadangkan, pulihkan, dan logout',
+            builder: (_) => const SyncScreen(),
           ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Akun RutinKu',
-                  style: TextStyle(
-                    color: AppColors.lime,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  email ?? 'Pengguna Lokal',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
+          const Divider(indent: 56, endIndent: 16),
+          link(
+            key: const Key('profile_reminder_entry'),
+            icon: Icons.notifications_outlined,
+            title: 'Pengingat',
+            subtitle: 'Jam notifikasi setiap rutinitas',
+            builder: (_) => const ReminderScreen(),
+          ),
+          const Divider(indent: 56, endIndent: 16),
+          link(
+            key: const Key('profile_log_entry'),
+            icon: Icons.receipt_long_outlined,
+            title: 'Log Aplikasi',
+            subtitle: 'Lihat dan salin log untuk melaporkan masalah',
+            builder: (_) => const LogViewerScreen(),
           ),
         ],
       ),
     );
   }
+}
 
-  /// Pintu masuk ke Log Aplikasi untuk melaporkan masalah.
-  Widget _buildLogEntry(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Colors.grey.shade200),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        key: const Key('profile_log_entry'),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-        leading: const Icon(Icons.receipt_long_rounded, color: AppColors.navy),
-        title: const Text(
-          'Log Aplikasi',
-          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.navy),
+/// Pilihan tema: ikut sistem, terang, atau gelap. Langsung berlaku.
+class _ThemePicker extends ConsumerWidget {
+  const _ThemePicker();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Tema'),
+        const SizedBox(height: 10),
+        SegmentedButton<ThemeMode>(
+          key: const Key('profile_theme_picker'),
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(
+              value: ThemeMode.system,
+              icon: Icon(Icons.smartphone_outlined, size: 18),
+              label: Text('Sistem'),
+            ),
+            ButtonSegment(
+              value: ThemeMode.light,
+              icon: Icon(Icons.light_mode_outlined, size: 18),
+              label: Text('Terang'),
+            ),
+            ButtonSegment(
+              value: ThemeMode.dark,
+              icon: Icon(Icons.dark_mode_outlined, size: 18),
+              label: Text('Gelap'),
+            ),
+          ],
+          selected: {ref.watch(themeModeProvider)},
+          onSelectionChanged: (selection) =>
+              ref.read(themeModeProvider.notifier).select(selection.single),
         ),
-        subtitle: const Text('Lihat & salin log untuk melaporkan masalah'),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const LogViewerScreen()),
-        ),
-      ),
+      ],
     );
   }
 }

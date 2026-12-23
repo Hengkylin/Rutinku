@@ -52,15 +52,56 @@ class AuthService {
       'Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba '
       'lagi.';
 
+  static const _wrongLogin = 'Email atau password salah.';
+  static const _emailTaken =
+      'Email ini sudah terdaftar. Silakan login, atau pakai "Lupa Password?".';
+  static const _emailNotConfirmed =
+      'Email belum diverifikasi. Buka link verifikasi di email, lalu login '
+      'lagi.';
+  static const _tooManyEmails =
+      'Terlalu banyak email dikirim. Tunggu beberapa saat, lalu coba lagi.';
+  static const _samePassword =
+      'Password baru harus berbeda dari password lama.';
+
+  /// Terjemahan error Supabase yang sering ditemui, menurut `code`.
+  static const _messagesByCode = {
+    'invalid_credentials': _wrongLogin,
+    'email_not_confirmed': _emailNotConfirmed,
+    'user_already_exists': _emailTaken,
+    'email_exists': _emailTaken,
+    'over_email_send_rate_limit': _tooManyEmails,
+    'over_request_rate_limit':
+        'Terlalu banyak percobaan. Tunggu beberapa saat, lalu coba lagi.',
+    'same_password': _samePassword,
+    'weak_password': 'Password terlalu lemah. Pakai yang lebih panjang.',
+    'session_expired': 'Sesi sudah berakhir. Silakan login lagi.',
+  };
+
+  /// Cadangan untuk respons tanpa `code`, menurut potongan pesannya.
+  static const _messagesByText = {
+    'invalid login credentials': _wrongLogin,
+    'email not confirmed': _emailNotConfirmed,
+    'already registered': _emailTaken,
+    'email rate limit exceeded': _tooManyEmails,
+    'should be different from the old password': _samePassword,
+  };
+
   /// Pesan ramah untuk error apa pun dari aksi auth. Error jaringan
-  /// (mis. "ClientException with SocketException: Failed host lookup")
-  /// tidak ditampilkan mentah; error lain dari Supabase tetap memakai
-  /// pesannya. Detail aslinya tetap tercatat di log lewat `_traced`.
+  /// (mis. "ClientException with SocketException: Failed host lookup") dan
+  /// error Supabase yang umum diterjemahkan; error Supabase lain tetap
+  /// memakai pesannya. Detail aslinya tetap tercatat di log lewat `_traced`.
   static String errorMessage(Object error) {
     final text = error is AuthException ? error.message : error.toString();
     if (isNetworkError(text)) return networkErrorMessage;
-    if (error is AuthException) return error.message;
-    return 'Terjadi kesalahan: $error';
+    if (error is! AuthException) return 'Terjadi kesalahan: $error';
+
+    final byCode = _messagesByCode[error.code];
+    if (byCode != null) return byCode;
+    final lower = text.toLowerCase();
+    for (final entry in _messagesByText.entries) {
+      if (lower.contains(entry.key)) return entry.value;
+    }
+    return text;
   }
 
   /// `true` jika teks error menandakan perangkat tidak bisa mencapai server.

@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../models/habit_model.dart';
 import '../repositories/habit_repository.dart';
@@ -72,6 +71,10 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
     state = await AsyncValue.guard(() => _fetchHabits());
   }
 
+  // Tambah, ubah, hapus, dan undo sengaja tidak memasang state loading:
+  // daftar yang sudah tampil tetap di layar (tombol Simpan punya indikator
+  // sendiri), sehingga posisi gulir dan animasi tidak mulai dari nol.
+
   Future<void> addHabit(
     String title, {
     String? category,
@@ -83,7 +86,6 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
   }) async {
     _ensureValidTitle(title);
     final previousState = state;
-    state = const AsyncValue.loading();
     try {
       await _repository.addHabit(
         Validators.normalizeHabitTitle(title),
@@ -113,7 +115,6 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
   }) async {
     _ensureValidTitle(newTitle);
     final previousState = state;
-    state = const AsyncValue.loading();
     try {
       await _repository.updateHabit(
         id,
@@ -211,7 +212,9 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
     DateTime date, {
     String? status,
     String? mood,
+    bool clearMood = false,
     String? note,
+    bool clearNote = false,
     String? momentImagePath,
   }) async {
     final previousState = state;
@@ -221,36 +224,18 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
     final habitIndex = currentList.indexWhere((h) => h.id == id);
     if (habitIndex == -1) return;
 
-    final currentHabit = currentList[habitIndex];
-    final dateStr = DateFormat('yyyy-MM-dd').format(date);
-    final updatedRecords = List<HabitRecord>.from(currentHabit.records);
-    final recordIndex = updatedRecords.indexWhere((r) => r.date == dateStr);
-
-    if (recordIndex != -1) {
-      // copyWith agar field lain (mis. currentValue) tidak hilang
-      updatedRecords[recordIndex] = updatedRecords[recordIndex].copyWith(
-        status: status,
-        mood: mood,
-        note: note,
-        momentImagePath: momentImagePath,
-      );
-    } else {
-      updatedRecords.add(
-        HabitRecord(
-          date: dateStr,
-          status: status ?? 'completed',
-          mood: mood,
-          note: note,
-          momentImagePath: momentImagePath,
-        ),
-      );
-    }
-
-    final updatedHabit = currentHabit.copyWith(records: updatedRecords);
-
-    // Optimistic UI Update: perbarui list secara langsung di awal
+    // Optimistic UI Update: aturan record ada di HabitModel, dipakai sama
+    // persis oleh repository saat menyimpan.
     final updatedList = List<HabitModel>.from(currentList);
-    updatedList[habitIndex] = updatedHabit;
+    updatedList[habitIndex] = currentList[habitIndex].withRecordDetails(
+      date,
+      status: status,
+      mood: mood,
+      clearMood: clearMood,
+      note: note,
+      clearNote: clearNote,
+      momentImagePath: momentImagePath,
+    );
     state = AsyncValue.data(updatedList);
 
     try {
@@ -259,7 +244,9 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
         date,
         status: status,
         mood: mood,
+        clearMood: clearMood,
         note: note,
+        clearNote: clearNote,
         momentImagePath: momentImagePath,
       );
     } catch (e, s) {
@@ -281,32 +268,10 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
     final habitIndex = currentList.indexWhere((h) => h.id == id);
     if (habitIndex == -1) return;
 
-    final currentHabit = currentList[habitIndex];
-    final dateStr = DateFormat('yyyy-MM-dd').format(targetDate);
-    final updatedRecords = List<HabitRecord>.from(currentHabit.records);
-    final recordIndex = updatedRecords.indexWhere((r) => r.date == dateStr);
-
-    if (recordIndex != -1) {
-      final existing = updatedRecords[recordIndex];
-      updatedRecords[recordIndex] = existing.copyWith(
-        status: 'completed',
-        momentImagePath: imagePath,
-      );
-    } else {
-      updatedRecords.add(
-        HabitRecord(
-          date: dateStr,
-          status: 'completed',
-          momentImagePath: imagePath,
-        ),
-      );
-    }
-
-    final updatedHabit = currentHabit.copyWith(records: updatedRecords);
-
     // Optimistic UI Update: perbarui list secara langsung di awal
     final updatedList = List<HabitModel>.from(currentList);
-    updatedList[habitIndex] = updatedHabit;
+    updatedList[habitIndex] =
+        currentList[habitIndex].withMomentImage(targetDate, imagePath);
     state = AsyncValue.data(updatedList);
 
     try {
@@ -316,10 +281,16 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
     }
   }
 
-  // FITUR BARU: Hapus
+  // FITUR BARU: Hapus (langsung hilang dari layar, kembali jika gagal)
   Future<void> deleteHabit(String id) async {
     final previousState = state;
-    state = const AsyncValue.loading();
+    final currentList = state.value;
+    if (currentList != null) {
+      state = AsyncValue.data([
+        for (final h in currentList)
+          if (h.id != id) h,
+      ]);
+    }
     try {
       await _repository.deleteHabit(id);
       state = await AsyncValue.guard(() => _fetchHabits());
@@ -328,12 +299,11 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
     }
   }
 
-  // FITUR BARU: Undo / Restore
-  Future<void> restoreHabit(HabitModel habit) async {
+  // FITUR BARU: Undo / Restore, ke posisi semula bila [index] diberikan
+  Future<void> restoreHabit(HabitModel habit, {int? index}) async {
     final previousState = state;
-    state = const AsyncValue.loading();
     try {
-      await _repository.restoreHabit(habit);
+      await _repository.restoreHabit(habit, index: index);
       state = await AsyncValue.guard(() => _fetchHabits());
     } catch (e, s) {
       _fail(previousState, 'Gagal mengembalikan rutinitas', e, s);

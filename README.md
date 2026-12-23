@@ -17,7 +17,7 @@ Banyak orang kesulitan mempertahankan konsistensi saat mencoba membangun kebiasa
 
 ## Daftar Fitur Inti
 
-Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyimpanan lokal termasuk di fitur 2; lihat [checklist MVP](checklist_mvp.md)). Fitur 8–12 ditambahkan setelah MVP.
+Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyimpanan lokal termasuk di fitur 2; lihat [checklist MVP](checklist_mvp.md)). Fitur 8–14 ditambahkan setelah MVP.
 
 1. **Autentikasi Penuh (Supabase Auth):** Alur akun lengkap dari daftar hingga pemulihan password:
    - **Login** (`/login`) dengan email & password.
@@ -30,12 +30,14 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 4. **Sistem *Daily Check-in*, Refleksi Mood, & Kalkulasi *Streak*:** Tombol responsif (*Optimistic UI*) untuk menandai kebiasaan selesai, mencatat suasana hati atau hari istirahat (*recovery mode*), serta menghitung *streak* secara akurat.
 5. **Kamera / *Visual Habit Journal* ("Abadikan Momen"):** Fitur dokumentasi foto menggunakan kamera perangkat (`image_picker` & `path_provider`) untuk menyimpan bukti dan kenangan penyelesaian kebiasaan harian yang terintegrasi dengan riwayat kalender.
 6. **Android *Local Push Notifications*:** Sistem pengingat terjadwal (`flutter_local_notifications` & `timezone`) yang memunculkan notifikasi pada jam tertentu meskipun aplikasi sedang tertutup (*background*), hanya pada hari yang dijadwalkan, dan tidak muncul lagi jika kebiasaan hari itu sudah selesai. Ikon lonceng membuka halaman **Pengingat** berisi daftar jadwal dan status hari ini.
-7. **Kalender & Ringkasan Riwayat Kebiasaan:** Halaman kalender interaktif (`table_calendar`) serta indikator progres mingguan untuk memantau riwayat *check-in*, catatan refleksi, dan foto momen per tanggal.
+7. **Kalender & Ringkasan Riwayat Kebiasaan:** Beranda menampilkan 28 hari terakhir sebagai **kalender balok 3D** yang bisa diputar: makin tinggi balok, makin banyak rutinitas yang selesai hari itu. Halaman **Kalender** menunjukkan hasil tiap tanggal, dan mengetuk tanggal membuka *check-in*, catatan refleksi, serta foto momennya.
 8. **Profil Pengguna:** Halaman profil (tab **Milikku** / `/profile`) yang menampilkan email akun serta form ubah **nama** (wajib, minimal 3 karakter) dan **nomor telepon** (opsional, angka minimal 10 digit). Profil dimuat dari dan disimpan ke tabel Supabase `users` (state dikelola Riverpod: loading, kosong, error + coba lagi, simpan).
 9. ***Progressive Habit Tracking* (Target Angka Harian):** Kebiasaan dapat diberi **target harian** dan **satuan** (mis. 8 gelas, 30 menit, 10 halaman). Kartu kebiasaan menampilkan progres (mis. `3 / 8 gelas`) dengan tombol **[+]** untuk menambah 1; begitu target tercapai, tombol berganti menjadi centang hijau dan *streak* ikut dihitung. Salah tekan bisa dikoreksi: ketuk centang hijau atau tekan lama [+] untuk mengurangi 1.
-10. ***Habit Analytics* (Tab Analitik):** Evaluasi kebiasaan berbasis data riwayat (*Exploratory Data Analysis*): kartu **Kebiasaan Paling Konsisten** (persentase selesai tertinggi dalam 30 hari), kartu **Hari Sering Terlewat** (hari dengan kegagalan terbanyak dalam 4 minggu), dan **grafik batang Komparasi Mingguan** (`fl_chart`) yang membandingkan minggu ini dengan minggu lalu beserta selisih persentasenya (hijau jika naik, merah jika turun).
+10. ***Habit Analytics* (Tab Analitik):** Evaluasi kebiasaan berbasis data riwayat (*Exploratory Data Analysis*): kartu **Kebiasaan Paling Konsisten** (persentase selesai tertinggi dalam 30 hari), kartu **Hari Sering Terlewat** (hari dengan kegagalan terbanyak dalam 4 minggu), **grafik batang** (`fl_chart`) yang membandingkan minggu ini dengan minggu lalu beserta selisih persentasenya (hijau jika naik, merah jika turun), jumlah terlewat per hari, dan konsistensi tiap rutinitas.
 11. **Log Aplikasi (Diagnostik):** Kejadian penting dan error dicatat ke logcat dan ke file di perangkat (juga pada APK release). Log dapat dilihat, disalin, dan dihapus dari **Milikku → Log Aplikasi** (atau tekan lama logo di halaman Login) untuk dikirim ke pengembang saat melaporkan masalah; password, kode OTP, dan token tidak pernah dicatat.
 12. **Keamanan & Privasi Data:** Sesi login (token Supabase) disimpan terenkripsi dengan Android Keystore, data aplikasi tidak ikut backup Android atau pindah HP, dan data rutinitas dipisahkan per akun sehingga rutinitas satu akun tidak tampil maupun ter-*backup* ke akun lain di HP yang sama.
+13. **Asisten Rutinitas:** Tab percakapan yang merangkum minggu ini, menunjukkan rutinitas yang perlu perhatian, dan memberi saran beserta buktinya (mis. *"Jumat terlewat 4 dari 4 kali"*). Analisis berjalan di perangkat dari catatan pengguna sendiri: gratis, bisa tanpa internet, dan data tidak dikirim ke mana pun. Saran membuka form Edit yang sudah terisi; tidak ada yang berubah sebelum disimpan. Asisten hanya menjawab seputar rutinitas.
+14. **Tema Terang & Gelap:** Pilihan **Sistem / Terang / Gelap** di tab **Milikku**. Pilihan tersimpan dan berlaku sejak layar pertama.
 
 ## Fitur yang Tidak Dikerjakan
 1. **Pembuatan API Backend Kustom dari Nol:** Aplikasi tidak membangun server *backend* mandiri (seperti Node.js/Express) atau *Remote Push Notification Server*, melainkan memanfaatkan layanan BaaS **Supabase** (Auth & PostgreSQL JSONB) dan *Local Notifications* agar pengembangan lebih fokus dan andal.
@@ -50,7 +52,7 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 2. **Persistensi Lokal & Sinkronisasi Cloud Sukses:** Data kebiasaan tersimpan utuh di perangkat meskipun aplikasi ditutup; perubahan terkirim otomatis ke Supabase dalam hitungan detik saat online; dan setelah *Clear storage* atau login di HP Android lain, seluruh kebiasaan beserta pengingatnya kembali tanpa input ulang.
 3. **Notifikasi *Background* & Kamera Berfungsi Aman:** Pengingat lokal muncul sesuai jadwal yang ditentukan pengguna dan fitur *"Abadikan Momen"* berhasil menyimpan foto jurnal kebiasaan tanpa menyebabkan *crash* meskipun izin perangkat ditolak atau aksi dibatalkan.
 4. **Keamanan & Privasi:** Token login tidak tersimpan sebagai teks biasa di perangkat, `ALLOW_BACKUP` tidak aktif pada aplikasi terpasang, dan login dengan akun lain di HP yang sama tidak menampilkan rutinitas akun sebelumnya.
-5. **Akurasi Logika Waktu & Pengujian Terverifikasi:** Perhitungan *streak* bertambah saat *check-in*, mendukung toleransi hari berjalan serta mode istirahat, dan seluruh **373 Unit & Widget Test** lulus 100% (`flutter test` & `flutter analyze` bersih tanpa isu).
+5. **Akurasi Logika Waktu & Pengujian Terverifikasi:** Perhitungan *streak* bertambah saat *check-in*, mendukung toleransi hari berjalan serta mode istirahat, dan seluruh **471 Unit & Widget Test** lulus 100% (`flutter test` & `flutter analyze` bersih tanpa isu).
 
 ## Alur Branch & CI/CD
 

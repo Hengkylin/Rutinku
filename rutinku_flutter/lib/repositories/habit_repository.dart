@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/habit_model.dart';
@@ -65,8 +64,8 @@ class HabitRepository {
   /// Menjadwalkan pengingat jika reminderTime tersedia (format "HH:mm").
   /// Rutinitas harian -> satu alarm harian; rutinitas dengan hari tertentu
   /// -> satu alarm mingguan per hari terjadwal (hari lain dibatalkan).
-  /// Jika rutinitas hari ini sudah selesai, pengingat hari ini dilewati
-  /// sehingga tidak muncul lagi untuk hari yang sudah dicentang (issue #7).
+  /// Jika rutinitas hari ini sudah selesai, diliburkan, atau dilewati,
+  /// pengingat hari ini tidak dibunyikan lagi (issue #7).
   Future<void> _scheduleReminderIfPresent(HabitModel habit) async {
     final reminderTime = habit.reminderTime;
     if (reminderTime != null && reminderTime.isNotEmpty) {
@@ -79,7 +78,7 @@ class HabitRepository {
           final title = 'Waktunya RutinKu: ${habit.title}';
           final body =
               'Yuk, sempatkan waktu untuk menyelesaikan rutinitas "${habit.title}"!';
-          final skipToday = habit.isCompletedOn(_clock());
+          final skipToday = habit.isSettledOn(_clock());
 
           if (habit.isDaily) {
             for (var day = 1; day <= 7; day++) {
@@ -172,8 +171,14 @@ class HabitRepository {
   }) {
     return _locked(() async {
       final habits = await fetchHabits();
+      // ID = waktu dibuat (ms), juga dipakai AnalyticsService.trackedSince.
+      // Digeser bila dua rutinitas dibuat pada milidetik yang sama.
+      var createdAt = DateTime.now().millisecondsSinceEpoch;
+      while (habits.any((h) => h.id == '$createdAt')) {
+        createdAt++;
+      }
       final newHabit = HabitModel(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        id: '$createdAt',
         title: title,
         category: category,
         reminderTime: reminderTime,
@@ -289,42 +294,27 @@ class HabitRepository {
     DateTime date, {
     String? status,
     String? mood,
+    bool clearMood = false,
     String? note,
+    bool clearNote = false,
     String? momentImagePath,
   }) {
     return _locked(() async {
       final habits = await fetchHabits();
       final index = habits.indexWhere((h) => h.id == id);
-      if (index != -1) {
-        final dateStr = DateFormat('yyyy-MM-dd').format(date);
-        final habit = habits[index];
-        final updatedRecords = List<HabitRecord>.from(habit.records);
-        final recordIndex = updatedRecords.indexWhere((r) => r.date == dateStr);
+      if (index == -1) return;
 
-        if (recordIndex != -1) {
-          // copyWith agar field lain (mis. currentValue) tidak hilang
-          updatedRecords[recordIndex] = updatedRecords[recordIndex].copyWith(
-            status: status,
-            mood: mood,
-            note: note,
-            momentImagePath: momentImagePath,
-          );
-        } else {
-          updatedRecords.add(
-            HabitRecord(
-              date: dateStr,
-              status: status ?? 'completed',
-              mood: mood,
-              note: note,
-              momentImagePath: momentImagePath,
-            ),
-          );
-        }
-
-        habits[index] = habit.copyWith(records: updatedRecords);
-        await _saveHabitsToStorage(habits);
-        await _refreshReminderAfterRecordChange(habits[index], date);
-      }
+      habits[index] = habits[index].withRecordDetails(
+        date,
+        status: status,
+        mood: mood,
+        clearMood: clearMood,
+        note: note,
+        clearNote: clearNote,
+        momentImagePath: momentImagePath,
+      );
+      await _saveHabitsToStorage(habits);
+      await _refreshReminderAfterRecordChange(habits[index], date);
     });
   }
 
@@ -337,32 +327,11 @@ class HabitRepository {
     return _locked(() async {
       final habits = await fetchHabits();
       final index = habits.indexWhere((h) => h.id == id);
-      if (index != -1) {
-        final dateStr = DateFormat('yyyy-MM-dd').format(date);
-        final habit = habits[index];
-        final updatedRecords = List<HabitRecord>.from(habit.records);
-        final recordIndex = updatedRecords.indexWhere((r) => r.date == dateStr);
+      if (index == -1) return;
 
-        if (recordIndex != -1) {
-          final existing = updatedRecords[recordIndex];
-          updatedRecords[recordIndex] = existing.copyWith(
-            status: 'completed',
-            momentImagePath: imagePath,
-          );
-        } else {
-          updatedRecords.add(
-            HabitRecord(
-              date: dateStr,
-              status: 'completed',
-              momentImagePath: imagePath,
-            ),
-          );
-        }
-
-        habits[index] = habit.copyWith(records: updatedRecords);
-        await _saveHabitsToStorage(habits);
-        await _refreshReminderAfterRecordChange(habits[index], date);
-      }
+      habits[index] = habits[index].withMomentImage(date, imagePath);
+      await _saveHabitsToStorage(habits);
+      await _refreshReminderAfterRecordChange(habits[index], date);
     });
   }
 
@@ -376,11 +345,13 @@ class HabitRepository {
     });
   }
 
-  // RESTORE (Undo): Mengembalikan data yang terhapus ke Storage
-  Future<void> restoreHabit(HabitModel habit) {
+  // RESTORE (Undo): Mengembalikan data yang terhapus ke Storage, pada posisi
+  // semula bila [index] diberikan (default: paling bawah).
+  Future<void> restoreHabit(HabitModel habit, {int? index}) {
     return _locked(() async {
       final habits = await fetchHabits();
-      habits.add(habit);
+      if (habits.any((h) => h.id == habit.id)) return;
+      habits.insert((index ?? habits.length).clamp(0, habits.length), habit);
       await _saveHabitsToStorage(habits);
       await _scheduleReminderIfPresent(habit);
     });

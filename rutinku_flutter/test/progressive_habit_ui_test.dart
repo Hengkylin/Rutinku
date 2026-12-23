@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rutinku_flutter/theme/app_palette.dart';
 import 'package:rutinku_flutter/models/habit_model.dart';
 import 'package:rutinku_flutter/notifiers/habit_notifier.dart';
 import 'package:rutinku_flutter/repositories/habit_repository.dart';
@@ -15,9 +16,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  /// Menutup dialog "Mantap!" yang muncul setelah tombol [+] ditekan.
-  Future<void> closeProgressDialog(WidgetTester tester) async {
-    expect(find.text('Mantap!'), findsOneWidget);
+  /// Menutup dialog yang muncul saat target hari ini tercapai.
+  Future<void> closeTargetDialog(WidgetTester tester) async {
+    expect(find.text('Target tercapai'), findsOneWidget);
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
   }
@@ -35,7 +36,7 @@ void main() {
               return HabitCard(
                 habit: habits.first,
                 onToggle: () {},
-                onLongPress: () {},
+                onOpenMenu: () {},
               );
             },
           ),
@@ -66,22 +67,23 @@ void main() {
       await tester.tap(increment);
       await tester.pumpAndSettle();
       expect(find.text('1 / 2 gelas'), findsOneWidget);
-      await closeProgressDialog(tester);
+      // Belum mencapai target: tidak ada dialog yang harus ditutup dulu.
+      expect(find.byType(AlertDialog), findsNothing);
 
       await tester.tap(increment);
       await tester.pumpAndSettle();
       expect(find.text('2 / 2 gelas'), findsOneWidget);
-      await closeProgressDialog(tester);
+      await closeTargetDialog(tester);
 
       expect(find.byKey(Key('habit_done_$id')), findsOneWidget);
       expect(increment, findsNothing);
     });
 
-    testWidgets('tombol [+] menampilkan dialog sukses dengan nama rutinitas',
+    testWidgets('dialog muncul hanya saat target tercapai, dengan nama rutinitas',
         (tester) async {
       await tester.runAsync(
         () => HabitRepository()
-            .addHabit('Minum Air', targetValue: 3, unit: 'gelas'),
+            .addHabit('Minum Air', targetValue: 2, unit: 'gelas'),
       );
       final id = (await tester.runAsync(() => HabitRepository().fetchHabits()))!
           .first
@@ -91,26 +93,22 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(Key('habit_increment_$id')));
       await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
 
+      await tester.tap(find.byKey(Key('habit_increment_$id')));
+      await tester.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
+      expect(find.text('Target tercapai'), findsOneWidget);
       expect(
-        find.descendant(of: dialog, matching: find.byIcon(Icons.stars_rounded)),
-        findsOneWidget,
-      );
-      expect(find.text('Mantap!'), findsOneWidget);
-      expect(
-        find.text(
-          'Progres rutinitas "Minum Air" berhasil ditambahkan. '
-          'Teruskan konsistensimu!',
-        ),
+        find.descendant(of: dialog, matching: find.textContaining('Minum Air')),
         findsOneWidget,
       );
 
       await tester.tap(find.text('Lanjutkan'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('1 / 3 gelas'), findsOneWidget);
+      expect(find.text('2 / 2 gelas'), findsOneWidget);
     });
 
     testWidgets('gagal menyimpan progres: SnackBar merah, tanpa dialog',
@@ -132,7 +130,7 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Gagal memperbarui progres rutinitas'), findsOneWidget);
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, Colors.red.shade600);
+      expect(snackBar.backgroundColor, AppPalette.light.dangerFill);
       expect(find.text('0 / 3 gelas'), findsOneWidget); // state di-rollback
     });
 

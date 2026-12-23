@@ -8,7 +8,7 @@ Finalisasi MVP, Integrasi Advanced Features, & Uji Regresi. Tanggal eksekusi ter
 |---|---|---|---|
 | 1 | Manajemen Kebiasaan (CRUD) | `HabitRepository`, `HabitNotifier`, `AddHabitBottomSheet`, `EditHabitBottomSheet`, hapus + undo, templat & *habit stacking* | ✅ Selesai |
 | 2 | Check-in Harian & Perhitungan Streak | `toggleCheckIn` (*optimistic UI*), `HabitModel.streakCount`, mode istirahat/refleksi mood | ✅ Selesai |
-| 3 | Kalender / Riwayat Kebiasaan | `CalendarScreen` (`table_calendar`, marker check-in & pratinjau foto momen per hari) | ✅ Selesai |
+| 3 | Kalender / Riwayat Kebiasaan | `CalendarScreen` (`MonthGrid`, hasil check-in & pratinjau foto momen per hari) | ✅ Selesai |
 | 4 | Penyimpanan Lokal `SharedPreferences` | `HabitRepository` — data bertahan setelah aplikasi dimulai ulang (`rutinku_habits`) | ✅ Selesai |
 | 5 | Pengingat Notifikasi Lokal | `NotificationService` (`flutter_local_notifications` & `timezone`, jadwal harian, *cancel*, izin Android 13/14+ aman) | ✅ Selesai |
 | 6 | Kamera / Visual Habit Journal ("Abadikan Momen") | `CameraHelper` (`image_picker` & `path_provider`), penyimpanan foto permanen ke `HabitRecord.momentImagePath` | ✅ Selesai |

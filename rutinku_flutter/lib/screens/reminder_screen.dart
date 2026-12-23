@@ -5,9 +5,11 @@ import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import '../notifiers/today_notifier.dart';
 import '../services/notification_service.dart';
+import '../theme/app_palette.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/blocks/block_figure.dart';
 import '../widgets/edit_habit_bottom_sheet.dart';
-import '../theme/app_colors.dart';
+import '../widgets/page_parts.dart';
 
 /// Halaman Pengingat (dibuka dari ikon lonceng di Dashboard).
 ///
@@ -19,7 +21,6 @@ class ReminderScreen extends ConsumerWidget {
 
   /// Dapat diganti di tes; default singleton NotificationService.
   final NotificationService? notificationService;
-
 
   /// "HH:mm" -> menit sejak 00:00; `null` jika format tidak valid.
   static int? minutesOf(String? time) {
@@ -55,6 +56,10 @@ class ReminderScreen extends ConsumerWidget {
     if (habit.isCompletedOn(now)) {
       return 'Selesai hari ini · berbunyi lagi $next $time';
     }
+    if (habit.isSettledOn(now)) {
+      final reason = habit.isRestOn(now) ? 'Diliburkan' : 'Dilewati';
+      return '$reason hari ini · berbunyi lagi $next $time';
+    }
     final minutes = minutesOf(time)!;
     if (now.hour * 60 + now.minute >= minutes) {
       return 'Sudah lewat hari ini · berikutnya $next $time';
@@ -70,19 +75,22 @@ class ReminderScreen extends ConsumerWidget {
 
     return Scaffold(
       key: const Key('reminder_screen'),
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text(
-          'Pengingat',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppColors.navy,
-        iconTheme: const IconThemeData(color: Colors.white),
-      ),
+      appBar: AppBar(title: const Text('Pengingat')),
       body: habitState.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Gagal memuat rutinitas')),
-        data: (habits) => _buildContent(context, habits, now),
+        loading: () => const Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Memuat pengingat'),
+        ),
+        error: (error, _) => StateMessage.error(
+          message: errorText(error),
+          onRetry: () => ref.read(habitNotifierProvider.notifier).retryFetch(),
+        ),
+        data: (habits) => Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: _buildContent(context, habits, now),
+          ),
+        ),
       ),
     );
   }
@@ -100,49 +108,52 @@ class ReminderScreen extends ConsumerWidget {
     final withoutReminder =
         habits.where((h) => minutesOf(h.reminderTime) == null).toList();
 
+    final p = AppPalette.of(context);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
       children: [
         if (habits.isEmpty)
-          const Padding(
+          const StateMessage(
             key: Key('reminder_empty'),
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Text(
-              'Belum ada rutinitas.\nTambahkan rutinitas di tab Tugas, lalu atur jam pengingatnya.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.slate500),
-            ),
+            figure: BlockFigure.icon(Icons.notifications_outlined),
+            title: 'Belum ada rutinitas',
+            message: 'Tambahkan rutinitas di tab Tugas, lalu atur jam '
+                'pengingatnya.',
           ),
         if (scheduled.isNotEmpty) ...[
-          _sectionTitle('Terjadwal (${scheduled.length})'),
-          for (final habit in scheduled)
-            _ReminderTile(
-              key: Key('reminder_item_${habit.id}'),
-              habit: habit,
-              icon: habit.isCompletedOn(now)
-                  ? Icons.check_circle_outline
-                  : Icons.notifications_active_outlined,
-              iconColor: habit.isCompletedOn(now)
-                  ? const Color(0xFF22C55E)
-                  : const Color(0xFF3B82F6),
-              subtitle: statusOf(habit, now),
-              onTap: () => _openEdit(context, habit),
-            ),
+          SectionTitle('Terjadwal (${scheduled.length})'),
+          const SizedBox(height: 10),
+          _group([
+            for (final habit in scheduled)
+              _ReminderTile(
+                key: Key('reminder_item_${habit.id}'),
+                habit: habit,
+                icon: habit.isCompletedOn(now)
+                    ? Icons.check_circle_outline
+                    : Icons.notifications_active_outlined,
+                iconColor: habit.isCompletedOn(now) ? p.success : p.ink,
+                subtitle: statusOf(habit, now),
+                onTap: () => EditHabitBottomSheet.show(context, habit),
+              ),
+          ]),
+          const SizedBox(height: 24),
         ],
         if (withoutReminder.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _sectionTitle('Tanpa pengingat (${withoutReminder.length})'),
-          for (final habit in withoutReminder)
-            _ReminderTile(
-              key: Key('reminder_item_${habit.id}'),
-              habit: habit,
-              icon: Icons.notifications_off_outlined,
-              iconColor: AppColors.slate400,
-              subtitle: 'Ketuk untuk mengatur jam pengingat',
-              onTap: () => _openEdit(context, habit),
-            ),
+          SectionTitle('Tanpa pengingat (${withoutReminder.length})'),
+          const SizedBox(height: 10),
+          _group([
+            for (final habit in withoutReminder)
+              _ReminderTile(
+                key: Key('reminder_item_${habit.id}'),
+                habit: habit,
+                icon: Icons.notifications_off_outlined,
+                iconColor: p.muted,
+                subtitle: 'Ketuk untuk mengatur jam pengingat',
+                onTap: () => EditHabitBottomSheet.show(context, habit),
+              ),
+          ]),
+          const SizedBox(height: 24),
         ],
-        const SizedBox(height: 20),
         OutlinedButton.icon(
           key: const Key('reminder_permission_button'),
           icon: const Icon(Icons.notifications_outlined),
@@ -166,27 +177,22 @@ class ReminderScreen extends ConsumerWidget {
   static String permissionMessage(bool? granted) => switch (granted) {
         true => 'Izin notifikasi aktif. Pengingat akan muncul sesuai jadwal.',
         false => 'Izin notifikasi ditolak, pengingat tidak akan muncul. '
-            'Aktifkan di Pengaturan HP → Aplikasi → RutinKu → Notifikasi.',
+            'Aktifkan di Pengaturan HP, bagian Aplikasi, RutinKu, Notifikasi.',
         null => 'Izin notifikasi sudah diperiksa. Jika notifikasi belum muncul, '
-            'aktifkan di Pengaturan HP → Aplikasi → RutinKu → Notifikasi.',
+            'aktifkan di Pengaturan HP, bagian Aplikasi, RutinKu, Notifikasi.',
       };
 
-  Widget _sectionTitle(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-            color: AppColors.slate500,
-          ),
+  static Widget _group(List<Widget> tiles) => AppPanel(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final tile in tiles) ...[
+              if (tile != tiles.first) const Divider(indent: 56, endIndent: 16),
+              tile,
+            ],
+          ],
         ),
       );
-
-  void _openEdit(BuildContext context, HabitModel habit) {
-    EditHabitBottomSheet.show(context, habit);
-  }
 }
 
 class _ReminderTile extends StatelessWidget {
@@ -207,28 +213,12 @@ class _ReminderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.slate200),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        leading: Icon(icon, color: iconColor),
-        title: Text(
-          habit.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            color: AppColors.slate700,
-          ),
-        ),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right, color: AppColors.slate400),
-      ),
+    return ListTile(
+      onTap: onTap,
+      leading: Icon(icon, color: iconColor),
+      title: Text(habit.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text(subtitle),
+      trailing: Icon(Icons.chevron_right, color: AppPalette.of(context).muted),
     );
   }
 }
