@@ -61,7 +61,7 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 | --- | --- |
 | `main` / `v1.0` | Rilis yang sudah OK |
 | `v1.0_dev` | Fitur & perbaikan bug yang sedang diuji; setiap push yang lolos semua unit test otomatis di-build dan di-deploy ke pre-release **dev-latest** |
-| `v1.1` | Rilis berikutnya dari `v1.0_dev` (tag `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`, `v1.3.1`) |
+| `v1.1` | Rilis berikutnya dari `v1.0_dev` (tag `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`, `v1.3.1`); `v1.4.0` diterbitkan langsung dari `v1.0_dev` |
 
 APK rilis ditandatangani dengan satu kunci tetap dari GitHub Secrets supaya bisa dipasang di atas versi sebelumnya. APK yang terbit sebelum kunci ini dipakai (`v1.3.1` ke bawah) harus dihapus dulu sekali; cadangkan datanya lewat Cloud Sync. Langkahnya ada di [HowToRun bagian 7](HowToRun.md#7-build-apk-release-candidate).
 
