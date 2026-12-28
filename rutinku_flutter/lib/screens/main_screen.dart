@@ -7,10 +7,13 @@ import '../notifiers/assistant_notifier.dart';
 import '../notifiers/auto_sync_notifier.dart';
 import '../notifiers/nav_notifier.dart';
 import '../notifiers/today_notifier.dart';
+import '../notifiers/update_notifier.dart';
 import '../services/app_logger.dart';
 import '../services/auth_service.dart';
 import '../services/session_policy.dart';
+import '../theme/app_palette.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/update_sheet.dart';
 import 'analytics_screen.dart';
 import 'assistant_screen.dart';
 import 'calendar_screen.dart';
@@ -45,7 +48,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Diperiksa saat aplikasi dibuka (cold start) ...
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkSession());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onForeground());
   }
 
   @override
@@ -58,7 +61,23 @@ class _MainScreenState extends ConsumerState<MainScreen>
   // ... dan setiap kali aplikasi kembali dari latar belakang.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkSession();
+    if (state == AppLifecycleState.resumed) _onForeground();
+  }
+
+  void _onForeground() {
+    unawaited(_checkSession());
+    unawaited(_checkUpdate());
+  }
+
+  /// Mengecek versi baru tanpa menahan aplikasi. Lembar update tidak dibuka
+  /// di atas form atau dialog yang sedang dipakai; tandanya tetap ada di
+  /// Milikku.
+  Future<void> _checkUpdate() async {
+    final shouldTell =
+        await ref.read(updateProvider.notifier).checkAutomatically();
+    if (!shouldTell || !mounted || _expiring) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    await UpdateSheet.show(context);
   }
 
   bool get _loggedIn {
@@ -121,6 +140,9 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // AssistantNotifier).
     ref.listen(assistantProvider, (_, _) {});
 
+    final hasUpdate =
+        ref.watch(updateProvider.select((update) => update.release != null));
+
     // Urutan sama dengan [MainTab] dan [_destinations].
     final screens = const [
       DashboardScreen(),
@@ -154,7 +176,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
                     destinations: [
                       for (final d in _destinations)
                         NavigationRailDestination(
-                          icon: Icon(d.icon),
+                          icon: _tabIcon(d, hasUpdate: hasUpdate),
                           selectedIcon: Icon(d.selectedIcon),
                           label: Text(d.label),
                         ),
@@ -176,7 +198,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
             destinations: [
               for (final d in _destinations)
                 NavigationDestination(
-                  icon: Icon(d.icon),
+                  icon: _tabIcon(d, hasUpdate: hasUpdate),
                   selectedIcon: Icon(d.selectedIcon),
                   label: d.label,
                 ),
@@ -186,6 +208,21 @@ class _MainScreenState extends ConsumerState<MainScreen>
       },
     );
   }
+}
+
+/// Ikon tab; Milikku diberi titik selama ada update yang belum dipasang.
+Widget _tabIcon(_Destination destination, {required bool hasUpdate}) {
+  if (!hasUpdate || destination != _destinations[MainTab.profile.index]) {
+    return Icon(destination.icon);
+  }
+  return Builder(
+    builder: (context) => Badge(
+      key: const Key('update_badge'),
+      backgroundColor: AppPalette.of(context).warning,
+      smallSize: 8,
+      child: Icon(destination.icon, semanticLabel: 'Ada update aplikasi'),
+    ),
+  );
 }
 
 /// Lebar minimum (dp) untuk memakai NavigationRail di samping.

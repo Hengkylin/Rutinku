@@ -15,7 +15,8 @@ Membantu pengguna (pelajar, mahasiswa, pekerja) membangun kebiasaan baru secara 
 * **Sistem Notifikasi Lokal:** `flutter_local_notifications` & `timezone` (penjadwalan pengingat harian sesuai zona waktu lokal pengguna).
 * **Kamera & Penyimpanan Media:** `image_picker` & `path_provider` (fitur *Visual Habit Journal* / *"Abadikan Momen"*).
 * **Tanggal & Pengujian:** `intl`, `flutter_localizations` (pemilih jam berbahasa Indonesia), serta `flutter_test` & `mocktail` untuk pengujian unit/widget terisolasi.
-* **Log & Diagnostik:** `logging` (logger bertingkat, juga dipakai Supabase) & `package_info_plus` (versi aplikasi di log).
+* **Log & Diagnostik:** `logging` (logger bertingkat, juga dipakai Supabase) & `package_info_plus` (versi aplikasi di log dan pembanding update).
+* **Update Aplikasi:** `http` (daftar rilis & unduhan dari GitHub Releases), `crypto` (sidik jari SHA-256), dan `PackageInstaller` Android lewat *MethodChannel* (`AppUpdater.kt`).
 * **Visualisasi Data:** `fl_chart` (`BarChart` untuk grafik Komparasi Mingguan pada fitur *Habit Analytics*) dan `CustomPainter` untuk kalender balok 3D (tanpa paket 3D).
 
 ## 3. Aturan Kode
@@ -45,6 +46,7 @@ flowchart LR
     PN[ProfileNotifier]
     AN[AssistantNotifier]
     TN[ThemeModeNotifier]
+    UN[UpdateNotifier]
   end
   subgraph Data["Akses data & layanan"]
     HR[HabitRepository]
@@ -53,12 +55,16 @@ flowchart LR
     AU[AuthService]
     NS[NotificationService]
     AT[AssistantService + AnalyticsService]
+    UR[UpdateRepository]
+    UP[AppUpdater]
   end
   subgraph HP["Perangkat Android"]
     SP[(SharedPreferences)]
     KS[(Secure storage / Keystore)]
     AL[Alarm notifikasi]
+    PI[Pemasang aplikasi Android]
   end
+  GH[GitHub Releases]
   subgraph SB["Supabase"]
     AUTH[Supabase Auth]
     DB[(PostgreSQL: user_data & users)]
@@ -75,6 +81,8 @@ flowchart LR
   C --> AN --> AT
   HN -. daftar rutinitas .-> AN
   D --> TN --> SP
+  D --> UN --> UR --> GH
+  UN --> UP --> PI
 ```
 
 ## 5. Alur Sistem (*System Flow*)
@@ -128,6 +136,12 @@ flowchart LR
    * Level minimum **INFO**: log FINE/FINEST Supabase (berisi URL *deep link* dengan kode) tidak pernah tersimpan. Password, kode OTP, dan token tidak dicatat; email disamarkan dengan `AppLogger.maskEmail()`. Supabase diinisialisasi dengan `debug: false` agar log tidak tercetak ganda.
    * Lapisan data mencatat error asli sebelum diubah menjadi pesan untuk pengguna: `HabitNotifier._write()` (rollback + log + pesan), `AuthService._traced()` (berhasil/gagal tiap aksi auth), `SyncNotifier` (fetch/backup/restore), `NotificationService` (izin & jadwal pengingat), `ProfileRepository`, `CameraHelper`, serta listener error auth di `App`.
    * `LogViewerScreen` menampilkan log (maks. 1.500 baris terakhir), menyalin seluruh log ke clipboard, dan menghapusnya dengan konfirmasi. Dibuka dari **Milikku → Log Aplikasi** atau dengan menekan lama logo di `LoginScreen` (untuk masalah sebelum login).
+13. **Update dari Dalam Aplikasi:** `MainScreen` memanggil `UpdateNotifier.checkAutomatically()` setelah layar pertama tampil dan setiap aplikasi kembali ke depan, tanpa ditunggu. Pengecekan ke GitHub paling sering tiap 12 jam; di antaranya, dan saat offline, dipakai hasil terakhir yang tersimpan.
+   * **Pilihan rilis:** `UpdateRepository.fetchLatestStable()` membaca `api.github.com/repos/Hengkylin/Rutinku/releases` (publik, tanpa token) dan memilih **versi stabil tertinggi**. Draft, *pre-release*, `dev-latest`, tag berisi `-`, dan rilis tanpa APK ber-sidik jari dilewati (`AppRelease.fromGitHub`).
+   * **Pemberitahuan:** `UpdateSheet` terbuka sendiri hanya jika tidak ada form atau dialog lain yang terbuka. Menutupnya menunda pemberitahuan versi itu 3 hari; titik di tab Milikku dan baris **Update Aplikasi** tetap ada.
+   * **Alur:** izin memasang → unduh ke folder cache (`update/`) → cocokkan ukuran & SHA-256 → `AppUpdater.verify()` membandingkan nama paket, versi, `minSdk`, dan tanda tangan dengan aplikasi terpasang → `PackageInstaller` menampilkan dialog konfirmasi Android. Pengalihan unduhan hanya diikuti ke HTTPS milik GitHub.
+   * **Kegagalan:** setiap penyebab adalah satu nilai `UpdateProblem` beserta pesan untuk pengguna. Kegagalan pengecekan otomatis hanya masuk log (`rutinku.update`).
+   * **Data:** Android mempertahankan data aplikasi karena `applicationId` dan tanda tangannya sama. Syaratnya, APK rilis memakai satu kunci tetap (`RUTINKU_KEYSTORE_*` di GitHub Secrets) dan nama tag sama dengan versi di `pubspec.yaml`; CI menggagalkan tag yang tidak memenuhi keduanya.
 
 ## 6. Entitas & Skema Penyimpanan Data
 
@@ -184,6 +198,9 @@ Keamanan & pembuatan baris (migration `create_users_profile_table`, Desember 202
 | `<kunci>__<userId>` | Simpanan data akun lain yang sedang tidak login |
 | `sb-<project-ref>-auth-token` (secure storage) | Sesi login Supabase, terenkripsi Android Keystore |
 | `rutinku_theme_mode` | Pilihan tema: `system`, `light`, atau `dark` |
+| `rutinku_update_checked_at`, `rutinku_update_release` | Waktu cek update terakhir dan rilis stabil yang ditemukan |
+| `rutinku_update_snoozed_version`, `rutinku_update_snoozed_until` | Pemberitahuan update yang ditunda |
+| `update/rutinku-<versi>.apk` (folder cache) | APK yang sudah diunduh dan diperiksa; dihapus setelah terpasang |
 | `rutinku_log.txt` (+ `.1`) | Log aplikasi berotasi di folder dokumen aplikasi |
 
 ## 7. Aturan Data
@@ -228,11 +245,15 @@ rutinku_flutter/
 │   │   └── app_routes.dart               # Definisi rute (/login, /register, /forgot-password, /dashboard, dll.)
 │   │
 │   ├── models/                           # Struktur cetak biru data & serialisasi JSON
+│   │   ├── app_release.dart              # AppRelease: rilis stabil GitHub yang APK-nya bisa diperiksa
+│   │   ├── app_version.dart              # AppVersion: baca & bandingkan nomor versi
+│   │   ├── update_problem.dart           # UpdateProblem: alasan update gagal & pesannya
 │   │   └── habit_model.dart              # HabitModel & HabitRecord (streak, progress, momentImagePath)
 │   │
 │   ├── repositories/                     # Lapisan akses data (Lokal & Cloud)
 │   │   ├── habit_repository.dart         # Operasi CRUD lokal di SharedPreferences & pemicu jadwal pengingat
 │   │   ├── profile_repository.dart       # Muat & ubah profil di tabel Supabase `users` + cache lokal per akun
+│   │   ├── update_repository.dart        # Daftar rilis GitHub, unduhan APK + SHA-256, catatan pengecekan
 │   │   └── sync_repository.dart          # Operasi Fetch, Backup (upsert), & Restore JSONB ke Supabase
 │   │
 │   ├── notifiers/                        # Logika bisnis & State Management (Riverpod)
@@ -241,12 +262,14 @@ rutinku_flutter/
 │   │   ├── profile_notifier.dart         # ProfileNotifier (AsyncNotifier autoDispose): muat, retry, simpan profil
 │   │   ├── theme_mode_notifier.dart      # themeModeProvider: Sistem / Terang / Gelap, tersimpan di perangkat
 │   │   ├── assistant_notifier.dart       # Percakapan Asisten (hanya di memori)
+│   │   ├── update_notifier.dart          # updateProvider: cek, tunda, izin, unduh, & pasang update
 │   │   ├── nav_notifier.dart             # MainTab & bottomNavIndexProvider: tab yang sedang dibuka
 │   │   ├── sync_notifier.dart            # Notifier sinkronisasi cloud (Loading, Empty, Data, Error, Retry)
 │   │   └── auto_sync_notifier.dart       # Sinkron otomatis (debounce, restore awal, conflict, retry)
 │   │
 │   ├── services/                         # Layanan eksternal, sistem perangkat, & logika statistik
 │   │   ├── app_logger.dart               # AppLogger: log ke logcat + file berotasi, penangkap error tak tertangkap
+│   │   ├── app_updater.dart              # AppUpdater: jembatan ke AppUpdater.kt (izin, periksa APK, pasang)
 │   │   ├── secure_session_storage.dart   # Sesi login Supabase terenkripsi (Keystore) + migrasi dari SharedPreferences
 │   │   ├── session_policy.dart           # Batas umur sesi/token: logout otomatis 7 hari setelah login
 │   │   ├── analytics_service.dart        # AnalyticsService: statistik kebiasaan (per hari, konsistensi, hari terlewat, komparasi mingguan)
@@ -262,6 +285,7 @@ rutinku_flutter/
 │   │   ├── camera_helper.dart            # Pengambilan & penyimpanan foto permanen (image_picker & path_provider)
 │   │   ├── date_id.dart                  # DateId: nama hari/bulan Indonesia, kunci tanggal, geser hari yang aman DST
 │   │   ├── habit_icon.dart               # Ikon rutinitas dari judul/kategorinya
+│   │   ├── release_notes.dart            # releaseNotesText(): catatan rilis Markdown → teks biasa
 │   │   ├── mood.dart                     # Pilihan suasana hati (nilai tersimpan, label, ikon)
 │   │   ├── error_text.dart               # errorText(): pesan error ramah (tanpa "Exception: "), dipakai UI & repository
 │   │   └── validators.dart               # Aturan input terpusat (nama, telepon, target, email, password, konfirmasi, kode OTP)
@@ -296,6 +320,7 @@ rutinku_flutter/
 │       ├── habit_form_parts.dart         # habitInputDecoration, HabitFieldLabel, HabitSheetHeader (form tambah & edit)
 │       ├── habit_sheet.dart              # showHabitFormSheet(): satu-satunya cara membuka sheet Tambah/Edit
 │       ├── schedule_days_field.dart      # Pilihan jadwal hari Sen–Min + preset (dipakai form tambah & edit)
+│       ├── update_sheet.dart             # Lembar update: catatan versi, izin, progres, pesan gagal
 │       ├── app_snackbar.dart             # Helper SnackBar seragam (error merah / lainnya navy)
 │       ├── auth_header.dart              # AuthPage, AuthHeader, SwingIn: kerangka & judul layar autentikasi
 │       ├── auth_input_decoration.dart    # Gaya input bersama semua layar autentikasi
@@ -303,10 +328,17 @@ rutinku_flutter/
 │       └── primary_button.dart           # Tombol aksi utama + status loading (layar autentikasi, Profil, form Tambah/Edit/Refleksi)
 │
 ├── android/app/src/main/AndroidManifest.xml  # intent-filter deep link io.supabase.rutinku://login-callback/ (link verifikasi)
+├── android/app/src/main/kotlin/.../AppUpdater.kt  # Izin memasang, pemeriksaan APK, & PackageInstaller
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (471 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (590 Unit & Widget Test)
 │   ├── support/app_harness.dart          # Pembungkus tes: tema, jam tetap, repository asli tanpa notifikasi
+│   ├── support/update_fakes.dart         # GitHub & sisi Android tiruan untuk test update
+│   ├── update_model_test.dart            # Perbandingan versi, pilihan rilis, catatan rilis, APK yang tidak cocok
+│   ├── update_repository_test.dart       # Cek rilis & unduhan: offline, putus, rusak, dibatalkan, pengalihan
+│   ├── update_notifier_test.dart         # Alur update: cek otomatis, tunda, izin, unduh, pasang
+│   ├── update_sheet_test.dart            # Lembar update, titik di Milikku, layar kecil & huruf besar
+│   ├── update_config_test.dart           # Manifest, channel Kotlin, & kunci tanda tangan di Gradle/CI
 │   ├── assistant_service_test.dart       # Asisten: topik, nama rutinitas, jawaban jujur, saran beserta buktinya
 │   ├── assistant_screen_test.dart        # Layar Asisten: tanya, lanjutan, saran → form Edit → simpan, hapus percakapan
 │   ├── block_calendar_test.dart          # Kalender balok: ketuk, tombol panah, pembaca layar, gerakan dikurangi

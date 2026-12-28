@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../notifiers/profile_notifier.dart';
 import '../notifiers/theme_mode_notifier.dart';
+import '../notifiers/update_notifier.dart';
 import '../repositories/profile_repository.dart';
 import '../services/auth_service.dart';
 import '../theme/app_palette.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/profile_form.dart';
+import '../widgets/update_sheet.dart';
 import 'log_viewer_screen.dart';
 import 'reminder_screen.dart';
 import 'sync_screen.dart';
@@ -170,8 +172,55 @@ class ProfileScreen extends ConsumerWidget {
             subtitle: 'Lihat dan salin log untuk melaporkan masalah',
             builder: (_) => const LogViewerScreen(),
           ),
+          const Divider(indent: 56, endIndent: 16),
+          const _UpdateEntry(),
         ],
       ),
+    );
+  }
+}
+
+/// Versi terpasang dan pintu ke lembar update. Update yang sudah ditunda
+/// tetap terlihat di sini.
+class _UpdateEntry extends ConsumerWidget {
+  const _UpdateEntry();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = AppPalette.of(context);
+    final update = ref.watch(updateProvider);
+    final release = update.release;
+    final installed = update.installed;
+    return ListTile(
+      key: const Key('profile_update_entry'),
+      leading: const Icon(Icons.system_update_outlined),
+      title: const Text('Update Aplikasi'),
+      subtitle: Text(
+        switch (update.phase) {
+          UpdatePhase.downloading => 'Mengunduh ${update.percent}%',
+          _ when release != null => 'Versi ${release.version.name} tersedia',
+          _ when installed != null => 'Versi ${installed.name} terpasang',
+          _ => 'Cek versi terbaru',
+        },
+        // Tebal dan bertanda titik: tidak dibedakan lewat warna saja.
+        style: release == null
+            ? null
+            : TextStyle(color: p.ink, fontWeight: FontWeight.w700),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (release != null)
+            Badge(
+              key: const Key('profile_update_badge'),
+              backgroundColor: p.warning,
+              smallSize: 8,
+            ),
+          const SizedBox(width: 8),
+          Icon(Icons.chevron_right_rounded, color: p.muted),
+        ],
+      ),
+      onTap: () => UpdateSheet.show(context),
     );
   }
 }

@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Kunci rilis tetap, diisi GitHub Actions dari Secrets (lihat HowToRun.md
+// bagian 7). Android hanya mau memasang update yang kuncinya sama dengan
+// versi yang terpasang. Tanpa kunci ini build memakai debug key, yang berbeda
+// di setiap mesin.
+val releaseKeystore: String? = System.getenv("RUTINKU_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.example.rutinku_flutter"
     compileSdk = flutter.compileSdkVersion
@@ -30,11 +36,21 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("RUTINKU_KEYSTORE_PASSWORD")
+                keyAlias = "rutinku"
+                keyPassword = System.getenv("RUTINKU_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig =
+                signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 }

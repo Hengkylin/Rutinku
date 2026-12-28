@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:mocktail/mocktail.dart';
 import 'package:rutinku_flutter/models/habit_model.dart';
 import 'package:rutinku_flutter/notifiers/habit_notifier.dart';
@@ -56,7 +57,12 @@ Future<List<HabitModel>> storedHabits() =>
 
 /// [child] di dalam tema aplikasi, dengan jam tetap dan repository asli di
 /// atas SharedPreferences tiruan (tanpa notifikasi sungguhan).
-Widget harness(Widget child, {bool reduceMotion = false}) => ProviderScope(
+Widget harness(
+  Widget child, {
+  bool reduceMotion = false,
+  List<Override> overrides = const [],
+}) =>
+    ProviderScope(
       overrides: [
         clockProvider.overrideWithValue(() => testNow),
         habitRepositoryProvider.overrideWith(
@@ -65,6 +71,7 @@ Widget harness(Widget child, {bool reduceMotion = false}) => ProviderScope(
             clock: () => testNow,
           ),
         ),
+        ...overrides,
       ],
       child: MaterialApp(
         theme: AppTheme.light(),
