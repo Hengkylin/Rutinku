@@ -4,7 +4,7 @@ Arah tampilan aplikasi beserta alasannya. Kode warna ada di `rutinku_flutter/lib
 
 ## Arah
 
-**Kalender balok.** Logo RutinKu adalah kalender. Di aplikasi, kalender itu menjadi papan balok 3D: satu balok untuk satu hari, tingginya adalah bagian rutinitas yang selesai. Menyelesaikan rutinitas berarti menaikkan balok, jadi bentuk 3D-nya membawa data, bukan hiasan.
+**Kalender dari logo.** Logo RutinKu adalah kalender berkepala ungu dengan dua cincin dan petak bercentang toska. Bentuk itu dipakai sekali di Beranda (`CalendarSheet`), dan isinya papan balok 3D: satu balok untuk satu hari, tingginya adalah bagian rutinitas yang selesai. Menyelesaikan rutinitas berarti menaikkan balok, jadi bentuk 3D-nya membawa data, bukan hiasan.
 
 * **Pembaca desain:** aplikasi pencatat rutinitas Android untuk pelajar, mahasiswa, dan pekerja di Indonesia, dibuka sebentar beberapa kali sehari.
 * **Dial:** ENERGY 2 / RHYTHM 2 / MOTION 2.
@@ -12,17 +12,19 @@ Arah tampilan aplikasi beserta alasannya. Kode warna ada di `rutinku_flutter/lib
 
 ## Warna
 
-Dua warna inti (navy dan kertas/netral) ditambah satu aksen (lime). Merah dan kuning hanya untuk status.
+Semua warna diambil dari logo: ungu dan navy sebagai warna inti di atas putih keunguan, ditambah satu aksen (toska). Merah dan kuning hanya untuk status. Gradasi di logo sengaja tidak dibawa ke aplikasi.
 
 | Peran | Terang | Gelap | Alasan |
 |---|---|---|---|
-| Latar | `#F6F2E9` | `#0D152B` | Terang terasa seperti kertas kalender dinding; gelap memakai navy dari logo, bukan hitam |
-| Kartu | `#FFFDF8` | `#17223F` | Satu tingkat di atas latar, cukup tanpa bayangan |
-| Teks | `#17264D` | `#EFF2FA` | Navy logo sebagai tinta |
-| Teks pendukung | `#56607A` | `#AAB5D0` | Tetap di atas 4,5:1 pada semua permukaan |
-| Tombol utama | `#1F3263` | `#DDE4F7` | Navy, supaya lime tidak dipakai untuk hal selain "selesai" |
-| **Selesai** | `#C4EE4B` | `#C4EE4B` | **Lime hanya berarti "sudah selesai"**: centang, balok penuh, tanggal penuh |
-| Sebagian selesai | `#6E82B4` | `#8FA3D6` | Biru redup, jelas berbeda dari lime juga untuk buta warna karena tinggi baloknya berbeda |
+| Latar | `#F5F4FC` | `#11132E` | Putih keunguan latar logo, jadi logo di Login menyatu; gelap memakai navy, bukan hitam |
+| Kartu | `#FFFFFF` | `#1B1F47` | Satu tingkat di atas latar, cukup tanpa bayangan |
+| Teks | `#21327B` | `#F1F1FD` | Navy tulisan "RutinKu" di logo |
+| Teks pendukung | `#565C8A` | `#B4B8DE` | Tetap di atas 4,5:1 pada semua permukaan |
+| Kepala kalender | `#594BD4` | `#594BD4` | Ungu kepala kalender di logo, sama di kedua tema |
+| Tombol utama | `#594BD4` | `#B0A6FF` | Ungu, supaya toska tidak dipakai untuk hal selain "selesai" |
+| **Selesai** | `#3CC7AA` | `#3CC7AA` | **Toska hanya berarti "sudah selesai"**: centang, balok penuh, tanggal penuh. Centangnya navy, karena putih di atas toska hanya 2,1:1 |
+| Belum selesai | `#E4E6FA` | `#272C60` | Petak kosong seperti di logo, tanpa centang |
+| Sebagian selesai | `#6E79DB` | `#8C96F2` | Ungu muda, jelas berbeda dari toska juga untuk buta warna karena tinggi baloknya berbeda |
 
 Status tidak pernah dibedakan oleh warna saja: selalu ada centang, tinggi, ikon, atau kata. Rasio kontras setiap pasangan dihitung oleh `test/theme_contrast_test.dart` (teks ≥ 4,5:1, kontrol dan grafik ≥ 3:1).
 
@@ -37,7 +39,7 @@ Roboto Condensed dibundel di `assets/fonts/` (lisensi Apache 2.0 disertakan).
 
 * Radius tiga tingkat: kontrol 12, kartu 18, lembar bawah 26. Tidak semua dibuat seperti kapsul, jadi bentuk membantu membedakan tombol dari wadah.
 * Satu lapis wadah per kelompok. Di dalam kartu, pengelompokan memakai jarak dan garis tipis, bukan kotak di dalam kotak.
-* Bayangan hanya untuk yang benar-benar melayang: tombol tambah, SnackBar, dialog.
+* Bayangan hanya untuk yang benar-benar melayang: SnackBar dan dialog. Tombol tambah duduk di samping judul daftar, supaya tidak menutupi tombol check-in.
 * Target sentuh minimal 48 dp.
 
 ## Gerak
@@ -69,3 +71,5 @@ Tidak ada animasi yang berulang tanpa henti.
 * **Tema bawaan mengikuti sistem**, bisa dikunci Terang atau Gelap di Milikku: aplikasi dibuka pagi dan malam, jadi tidak ada satu tema yang benar untuk semua.
 * **Kartu dipakai untuk rutinitas** karena masing-masing punya aksi sendiri; pengaturan dan daftar pertanyaan memakai baris dalam satu panel.
 * **Kalender bulan dibuat sendiri** (`MonthGrid`) menggantikan `table_calendar`: setiap tanggal menjadi tombol yang bisa dicapai keyboard dan dibacakan beserta hasilnya, dan nama harinya berbahasa Indonesia.
+* **Kartu rutinitas hanya memuat yang dibutuhkan untuk menyelesaikannya.** Foto, refleksi, edit, dan balok 7 hari ada di menu yang terbuka saat kartu diketuk.
+* **Panduan awal paling banyak empat halaman** dan selalu bisa dilewati. Halaman pertama mengajar dengan dicoba (menekan tombol menaikkan balok), halaman terakhir hanya berisi pilihan yang langsung berlaku.
