@@ -6,7 +6,7 @@ import '../../theme/app_palette.dart';
 import '../../utils/date_id.dart';
 import 'block_geometry.dart';
 
-/// Tujuh hari terakhir satu rutinitas sebagai balok kecil: tinggi dan lime
+/// Tujuh hari terakhir satu rutinitas sebagai balok kecil: tinggi dan toska
 /// berarti selesai, setengah tinggi berarti progres sebagian, rata berarti
 /// belum. Hari yang tidak dijadwalkan hanya bertitik. Hari ini paling kanan
 /// dan bergaris tepi.
@@ -99,7 +99,7 @@ class _WeekPainter extends CustomPainter {
         continue;
       }
       final color = switch (cell.kind) {
-        _CellKind.done => palette.lime,
+        _CellKind.done => palette.done,
         _CellKind.partial => palette.blockPartial,
         _ => palette.blockEmpty,
       };

@@ -43,7 +43,10 @@ void main() {
 
     // --- UJI KONDISI 5: Validasi Form ---
     // Buka form tambah kebiasaan via template screen ('Buat Kebiasaan Sendiri')
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.ensureVisible(
+      find.byKey(const Key('dashboard_first_habit_button')),
+    );
+    await tester.tap(find.byKey(const Key('dashboard_first_habit_button')));
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(

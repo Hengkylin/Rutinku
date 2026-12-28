@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../notifiers/default_reminder_notifier.dart';
 import '../notifiers/habit_notifier.dart';
 import '../utils/validators.dart';
 import 'app_snackbar.dart';
@@ -59,7 +60,8 @@ class _AddHabitBottomSheetState extends ConsumerState<AddHabitBottomSheet> {
         TextEditingController(text: widget.initialTitle ?? '');
     _categoryController =
         TextEditingController(text: widget.initialCategory ?? '');
-    _reminderController = TextEditingController();
+    _reminderController =
+        TextEditingController(text: ref.read(defaultReminderProvider) ?? '');
   }
 
   @override

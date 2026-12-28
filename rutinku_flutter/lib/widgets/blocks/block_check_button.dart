@@ -6,7 +6,7 @@ import '../../theme/app_palette.dart';
 import 'block_geometry.dart';
 
 /// Tombol check-in berbentuk balok: turun saat ditekan, lalu berbalik ke sisi
-/// lime ketika rutinitas selesai. Balikan itu adalah umpan balik utama
+/// toska ketika rutinitas selesai. Balikan itu adalah umpan balik utama
 /// check-in, jadi gerakannya hanya terjadi saat status berubah.
 ///
 /// Satu-satunya tombol bertubuh 3D di aplikasi. Tombol lain datar supaya
@@ -17,7 +17,7 @@ class BlockCheckButton extends StatefulWidget {
     required this.done,
     required this.label,
     required this.onPressed,
-    this.icon = Icons.check,
+    this.icon,
     this.doneIcon = Icons.check,
     this.hint,
     this.tapKey,
@@ -36,8 +36,11 @@ class BlockCheckButton extends StatefulWidget {
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
 
-  /// Ikon sisi "belum" dan sisi "selesai".
-  final IconData icon;
+  /// Ikon sisi "belum". `null` = petak kosong seperti hari yang belum
+  /// dicentang di logo, supaya centang hanya berarti selesai.
+  final IconData? icon;
+
+  /// Ikon sisi "selesai".
   final IconData doneIcon;
 
   /// Area sentuh (dp).
@@ -127,9 +130,9 @@ class _BlockCheckButtonState extends State<BlockCheckButton>
     // Tombol yang selesai duduk lebih rendah, seperti saklar yang sudah turun.
     final sink = _pressed ? _thickness - 1 : _thickness * 0.5 * t;
 
-    final faceColor = showDone ? p.lime : p.surface;
+    final faceColor = showDone ? p.done : p.sunken;
     final sideColor =
-        showDone ? shadeColor(p.lime, 0.34) : shadeColor(p.blockEmpty, 0.14);
+        showDone ? shadeColor(p.done, 0.34) : shadeColor(p.blockEmpty, 0.14);
     final border = showDone ? p.blockEdge : p.control;
     final radius = BorderRadius.circular(12);
 
@@ -177,7 +180,7 @@ class _BlockCheckButtonState extends State<BlockCheckButton>
                 child: Icon(
                   showDone ? widget.doneIcon : widget.icon,
                   size: showDone ? 26 : 22,
-                  color: showDone ? p.onLime : p.control,
+                  color: showDone ? p.onDone : p.control,
                 ),
               ),
             ),

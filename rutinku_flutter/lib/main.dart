@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'notifiers/default_reminder_notifier.dart';
 import 'notifiers/theme_mode_notifier.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/app_logger.dart';
 import 'services/notification_service.dart';
+import 'services/onboarding_store.dart';
 import 'services/secure_session_storage.dart';
 
 const _supabaseUrl = 'https://vlwkzlbyxnxqnflbjuap.supabase.co';
@@ -53,16 +56,24 @@ Future<void> main() async {
   }
 
   final themeMode = await ThemeModeNotifier.loadSaved();
+  final defaultReminder = await DefaultReminderNotifier.loadSaved();
+  final onboardingPending = !await OnboardingStore.isDone();
 
   runApp(
     ProviderScope(
-      overrides: [initialThemeModeProvider.overrideWithValue(themeMode)],
+      overrides: [
+        initialThemeModeProvider.overrideWithValue(themeMode),
+        initialDefaultReminderProvider.overrideWithValue(defaultReminder),
+        onboardingPendingProvider.overrideWithValue(onboardingPending),
+      ],
       child: const App(),
     ),
   );
 
   // Izin diminta setelah layar pertama tampil. Sebelumnya dialog izin menahan
-  // runApp(), jadi pengguna ditanya di atas layar kosong.
+  // runApp(), jadi pengguna ditanya di atas layar kosong. Saat panduan awal
+  // tampil, panduan itu yang menjelaskan dan memintanya.
+  if (onboardingPending) return;
   WidgetsBinding.instance.addPostFrameCallback(
     (_) => unawaited(notificationService.requestPermission()),
   );

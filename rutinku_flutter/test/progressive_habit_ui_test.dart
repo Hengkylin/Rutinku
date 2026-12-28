@@ -60,19 +60,19 @@ void main() {
       await tester.pumpAndSettle();
 
       final increment = find.byKey(Key('habit_increment_$id'));
-      expect(find.text('0 / 2 gelas'), findsOneWidget);
+      expect(find.text('0 dari 2 gelas'), findsOneWidget);
       expect(increment, findsOneWidget);
       expect(find.byKey(Key('habit_done_$id')), findsNothing);
 
       await tester.tap(increment);
       await tester.pumpAndSettle();
-      expect(find.text('1 / 2 gelas'), findsOneWidget);
+      expect(find.text('1 dari 2 gelas'), findsOneWidget);
       // Belum mencapai target: tidak ada dialog yang harus ditutup dulu.
       expect(find.byType(AlertDialog), findsNothing);
 
       await tester.tap(increment);
       await tester.pumpAndSettle();
-      expect(find.text('2 / 2 gelas'), findsOneWidget);
+      expect(find.text('2 dari 2 gelas'), findsOneWidget);
       await closeTargetDialog(tester);
 
       expect(find.byKey(Key('habit_done_$id')), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
       await tester.tap(find.text('Lanjutkan'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('2 / 2 gelas'), findsOneWidget);
+      expect(find.text('2 dari 2 gelas'), findsOneWidget);
     });
 
     testWidgets('gagal menyimpan progres: SnackBar merah, tanpa dialog',
@@ -131,7 +131,7 @@ void main() {
       expect(find.text('Gagal memperbarui progres rutinitas'), findsOneWidget);
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
       expect(snackBar.backgroundColor, AppPalette.light.dangerFill);
-      expect(find.text('0 / 3 gelas'), findsOneWidget); // state di-rollback
+      expect(find.text('0 dari 3 gelas'), findsOneWidget); // state di-rollback
     });
 
     testWidgets('habit biasa (target 1) tetap memakai tombol check-in',
@@ -146,7 +146,9 @@ void main() {
 
       expect(find.byKey(Key('habit_increment_$id')), findsNothing);
       expect(find.byKey(Key('habit_progress_$id')), findsNothing);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byKey(Key('habit_checkin_$id')), findsOneWidget);
+      // Belum selesai = petak kosong; centang hanya berarti selesai.
+      expect(find.byIcon(Icons.check), findsNothing);
     });
   });
 

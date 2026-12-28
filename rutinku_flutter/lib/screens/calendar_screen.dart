@@ -262,10 +262,10 @@ class _Legend extends StatelessWidget {
             width: 16,
             height: 16,
             decoration: BoxDecoration(
-              color: p.lime,
+              color: p.done,
               borderRadius: BorderRadius.circular(5),
             ),
-            child: Icon(Icons.check_rounded, size: 12, color: p.onLime),
+            child: Icon(Icons.check_rounded, size: 12, color: p.onDone),
           ),
           'Semua selesai',
         ),
@@ -303,13 +303,12 @@ class _DayEntry extends StatelessWidget {
     final mood = Mood.fromValue(record?.mood);
     final note = record?.note?.trim() ?? '';
     final photo = record?.momentImagePath ?? '';
-    final unit = habit.unit == null ? '' : ' ${habit.unit}';
 
     final status = [
       if (!done && record?.status == 'skipped') 'Dilewati',
       if (!done && record?.status == 'rest') 'Diliburkan',
       if (progressive)
-        '${record?.currentValue ?? 0} / ${habit.targetValue}$unit'
+        habit.progressText(record?.currentValue ?? 0)
       else if (isFuture && (habit.reminderTime?.isNotEmpty ?? false))
         'Pengingat ${habit.reminderTime}',
     ].join(', ');
@@ -400,7 +399,7 @@ class _DayEntry extends StatelessWidget {
               BlockCheckButton(
                 tapKey: Key('calendar_check_${habit.id}'),
                 done: done,
-                icon: progressive ? Icons.add : Icons.check,
+                icon: progressive ? Icons.add : null,
                 label: done
                     ? progressive
                         ? 'Kurangi progres "${habit.title}"'

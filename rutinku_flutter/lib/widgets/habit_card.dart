@@ -11,18 +11,16 @@ import '../utils/mood.dart';
 import 'app_snackbar.dart';
 import 'blocks/block_check_button.dart';
 import 'blocks/block_figure.dart';
-import 'blocks/week_blocks.dart';
-import 'edit_habit_bottom_sheet.dart';
 
-/// Kartu satu rutinitas di Dashboard. Baris atas menjawab "apa dan kapan"
-/// dengan tombol balok untuk menyelesaikannya; baris bawah menjawab
-/// "bagaimana seminggu ini" dengan balok 7 hari dan hari beruntun.
+/// Kartu satu rutinitas di Dashboard: ikon, nama, satu baris keterangan, dan
+/// tombol balok untuk menyelesaikannya. Yang lain (balok 7 hari, foto momen,
+/// refleksi, edit, hapus) ada di menu yang terbuka saat kartu diketuk, supaya
+/// lebih banyak rutinitas terlihat sekaligus.
 class HabitCard extends ConsumerWidget {
   final HabitModel habit;
   final String? parentName;
   final VoidCallback onToggle;
   final VoidCallback onOpenMenu;
-  final VoidCallback? onCaptureMoment;
 
   const HabitCard({
     super.key,
@@ -30,11 +28,10 @@ class HabitCard extends ConsumerWidget {
     this.parentName,
     required this.onToggle,
     required this.onOpenMenu,
-    this.onCaptureMoment,
   });
 
   /// Jarak antar kartu di daftar.
-  static const double gap = 10;
+  static const double gap = 8;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,7 +46,14 @@ class HabitCard extends ConsumerWidget {
     final isRest = !isCompleted && record?.status == 'rest';
     // Rutinitas berjadwal (mis. Sen/Rab/Jum) yang tidak dijadwalkan hari ini.
     final isOffToday = !habit.isScheduledOn(today) && !isCompleted;
-    final streak = habit.streakCountOn(today);
+    final details = _details(
+      p,
+      record,
+      isOffToday: isOffToday,
+      isRest: isRest,
+      isSkipped: isSkipped,
+      streak: habit.streakCountOn(today),
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: gap),
@@ -67,115 +71,72 @@ class HabitCard extends ConsumerWidget {
           onTap: onOpenMenu,
           onLongPress: onOpenMenu,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 10, 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+            child: Row(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: Icon(
-                        habitIconFor(habit.title, habit.category),
-                        size: 24,
-                        color: p.ink,
+                Icon(
+                  habitIconFor(habit.title, habit.category),
+                  size: 24,
+                  color: p.ink,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        habit.title,
+                        style: text.titleMedium,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            habit.title,
-                            style: text.titleMedium,
-                            maxLines: 2,
+                      if (parentName != null && parentName!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            'Sesudah: $parentName',
+                            style: text.bodySmall,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          if (parentName != null && parentName!.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                'Sesudah: $parentName',
-                                style: text.bodySmall,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          const SizedBox(height: 6),
-                          _buildDetails(p, record, isOffToday, isRest, isSkipped),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (habit.targetValue > 1)
-                      _buildProgressAction(context, ref, record, isCompleted)
-                    else
-                      BlockCheckButton(
-                        tapKey: Key('habit_checkin_${habit.id}'),
-                        done: isCompleted,
-                        icon: isRest
-                            ? Icons.hotel_outlined
-                            : isSkipped
-                                ? Icons.skip_next_outlined
-                                : Icons.check,
-                        label: isCompleted
-                            ? 'Batalkan selesai "${habit.title}"'
-                            : 'Tandai "${habit.title}" selesai',
-                        onPressed: onToggle,
-                      ),
-                  ],
+                        ),
+                      if (details.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Wrap(
+                            spacing: 12,
+                            runSpacing: 2,
+                            children: details,
+                          ),
+                        ),
+                      if (habit.targetValue > 1)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 7),
+                          child: _ProgressBar(
+                            value:
+                                (record?.currentValue ?? 0) / habit.targetValue,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      // Wrap agar hari beruntun turun baris jika ruang sempit.
-                      child: Wrap(
-                        spacing: 14,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          WeekBlocks(habit: habit, today: today),
-                          if (streak > 0)
-                            Text.rich(
-                              TextSpan(
-                                text: '$streak hari',
-                                style: text.labelLarge,
-                                children: [
-                                  TextSpan(
-                                    text: ' beruntun',
-                                    style: text.bodySmall,
-                                  ),
-                                ],
-                              ),
-                              key: Key('habit_streak_${habit.id}'),
-                            ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      key: Key('habit_edit_${habit.id}'),
-                      tooltip: 'Edit rutinitas',
-                      icon: Icon(Icons.edit_outlined, color: p.muted, size: 20),
-                      onPressed: () => EditHabitBottomSheet.show(context, habit),
-                    ),
-                    IconButton(
-                      key: Key('habit_camera_${habit.id}'),
-                      tooltip: 'Abadikan Momen',
-                      icon: Icon(
-                        record?.momentImagePath != null
-                            ? Icons.camera_alt
-                            : Icons.camera_alt_outlined,
-                        color: record?.momentImagePath != null
-                            ? p.ink
-                            : p.muted,
-                        size: 21,
-                      ),
-                      onPressed: onCaptureMoment,
-                    ),
-                  ],
-                ),
+                const SizedBox(width: 10),
+                if (habit.targetValue > 1)
+                  _buildProgressAction(context, ref, record, isCompleted)
+                else
+                  BlockCheckButton(
+                    tapKey: Key('habit_checkin_${habit.id}'),
+                    done: isCompleted,
+                    icon: isRest
+                        ? Icons.hotel_outlined
+                        : isSkipped
+                            ? Icons.skip_next_outlined
+                            : null,
+                    label: isCompleted
+                        ? 'Batalkan selesai "${habit.title}"'
+                        : 'Tandai "${habit.title}" selesai',
+                    onPressed: onToggle,
+                  ),
               ],
             ),
           ),
@@ -184,58 +145,63 @@ class HabitCard extends ConsumerWidget {
     );
   }
 
-  /// Jam pengingat, jadwal hari, status libur/lewat, dan suasana hati hari ini.
-  Widget _buildDetails(
+  /// Keterangan di bawah nama. Hanya yang ada isinya: rutinitas tanpa
+  /// pengingat atau tanpa hari beruntun tidak menyebutkannya.
+  List<Widget> _details(
     AppPalette p,
-    HabitRecord? record,
-    bool isOffToday,
-    bool isRest,
-    bool isSkipped,
-  ) {
-    // Tampilkan jam pengingat yang benar-benar dijadwalkan (issue #9).
-    // Tanpa pengingat, jangan tampilkan jam palsu agar pengguna tidak
-    // mengira notifikasi akan muncul.
+    HabitRecord? record, {
+    required bool isOffToday,
+    required bool isRest,
+    required bool isSkipped,
+    required int streak,
+  }) {
+    // Jam yang benar-benar dijadwalkan (issue #9).
     final reminderTime = habit.reminderTime?.trim() ?? '';
-    final hasReminder = reminderTime.isNotEmpty;
     final mood = Mood.fromValue(record?.mood);
     // Nilai dari versi lama yang tidak ada di pilihan tetap ditampilkan.
     final moodText = mood?.label ?? record?.mood ?? '';
-    return Wrap(
-      spacing: 14,
-      runSpacing: 4,
-      children: [
+    return [
+      if (habit.targetValue > 1)
+        Semantics(
+          liveRegion: true,
+          child: _Detail(
+            key: Key('habit_progress_${habit.id}'),
+            text: habit.progressText(record?.currentValue ?? 0),
+          ),
+        ),
+      if (isRest) const _Detail(icon: Icons.hotel_outlined, text: 'Diliburkan'),
+      if (isSkipped)
+        _Detail(
+          icon: Icons.skip_next_outlined,
+          text: 'Dilewati',
+          color: p.danger,
+        ),
+      if (reminderTime.isNotEmpty)
         _Detail(
           key: Key('habit_reminder_${habit.id}'),
-          icon: hasReminder
-              ? Icons.notifications_outlined
-              : Icons.notifications_off_outlined,
-          text: hasReminder ? reminderTime : 'Tanpa pengingat',
+          icon: Icons.notifications_outlined,
+          text: reminderTime,
         ),
-        if (!habit.isDaily)
-          _Detail(
-            key: Key('habit_schedule_${habit.id}'),
-            icon: Icons.event_repeat,
-            text: isOffToday
-                ? 'Libur hari ini · ${habit.scheduleLabel}'
-                : habit.scheduleLabel,
-          ),
-        if (isRest)
-          const _Detail(icon: Icons.hotel_outlined, text: 'Diliburkan'),
-        if (isSkipped)
-          _Detail(
-            icon: Icons.skip_next_outlined,
-            text: 'Dilewati',
-            color: p.danger,
-          ),
-        if (moodText.isNotEmpty)
-          _Detail(icon: mood?.icon ?? Icons.mood_outlined, text: moodText),
-      ],
-    );
+      if (streak > 0)
+        _Detail(
+          key: Key('habit_streak_${habit.id}'),
+          text: '$streak hari beruntun',
+        ),
+      if (!habit.isDaily)
+        _Detail(
+          key: Key('habit_schedule_${habit.id}'),
+          icon: Icons.event_repeat,
+          text: isOffToday
+              ? 'Libur hari ini · ${habit.scheduleLabel}'
+              : habit.scheduleLabel,
+        ),
+      if (moodText.isNotEmpty)
+        _Detail(icon: mood?.icon ?? Icons.mood_outlined, text: moodText),
+    ];
   }
 
-  /// Progres angka (mis. "3 / 8 gelas") + tombol [+] yang berbalik menjadi
-  /// centang saat target tercapai.
-  /// Koreksi salah tekan: ketuk centang, atau tekan lama tombol [+], untuk
+  /// Tombol [+] rutinitas bertarget, yang berbalik menjadi centang saat target
+  /// tercapai. Koreksi salah tekan: ketuk centang, atau tekan lama tombol [+], untuk
   /// mengurangi progres 1.
   Widget _buildProgressAction(
     BuildContext context,
@@ -245,45 +211,18 @@ class HabitCard extends ConsumerWidget {
   ) {
     final current = record?.currentValue ?? 0;
     void decrement() => _decrementProgress(context, ref);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        BlockCheckButton(
-          tapKey: Key('habit_${isCompleted ? 'done' : 'increment'}_${habit.id}'),
-          done: isCompleted,
-          icon: Icons.add,
-          label: isCompleted
-              ? 'Kurangi progres "${habit.title}"'
-              : 'Tambah progres "${habit.title}"',
-          hint: isCompleted ? null : 'Tekan lama untuk mengurangi',
-          onPressed:
-              isCompleted ? decrement : () => _incrementProgress(context, ref),
-          onLongPress: current > 0 ? decrement : null,
-        ),
-        // Lebar tetap + scaleDown: satuan panjang / huruf sistem besar
-        // mengecilkan teks, bukan membuat kartu overflow ke kanan (P8).
-        SizedBox(
-          width: 76,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                _progressText(current),
-                key: Key('habit_progress_${habit.id}'),
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-      ],
+    return BlockCheckButton(
+      tapKey: Key('habit_${isCompleted ? 'done' : 'increment'}_${habit.id}'),
+      done: isCompleted,
+      icon: Icons.add,
+      label: isCompleted
+          ? 'Kurangi progres "${habit.title}"'
+          : 'Tambah progres "${habit.title}"',
+      hint: isCompleted ? null : 'Tekan lama untuk mengurangi',
+      onPressed:
+          isCompleted ? decrement : () => _incrementProgress(context, ref),
+      onLongPress: current > 0 ? decrement : null,
     );
-  }
-
-  String _progressText(int value) {
-    final unit = habit.unit;
-    return '$value / ${habit.targetValue}${unit == null ? '' : ' $unit'}';
   }
 
   Future<void> _incrementProgress(BuildContext context, WidgetRef ref) async {
@@ -294,7 +233,7 @@ class HabitCard extends ConsumerWidget {
           .incrementHabitProgress(habit.id, today);
       if (!context.mounted) return;
       // Dialog hanya saat target tercapai. Langkah sebelumnya cukup terlihat
-      // dari angka di bawah tombol, tanpa menyela pengguna.
+      // dari angka dan garis progres, tanpa menyela pengguna.
       if (_stored(ref)?.isCompletedOn(today) ?? false) {
         await _showTargetReached(context);
       }
@@ -315,7 +254,7 @@ class HabitCard extends ConsumerWidget {
       final value = _stored(ref)?.getRecordOn(today)?.currentValue ?? 0;
       showAppSnackBar(
         context,
-        'Progres dikurangi: ${_progressText(value)}',
+        'Progres dikurangi: ${habit.progressText(value)}',
         duration: const Duration(seconds: 2),
       );
     } catch (e) {
@@ -355,11 +294,35 @@ class HabitCard extends ConsumerWidget {
   }
 }
 
+/// Porsi target hari ini; toska hanya saat penuh.
+class _ProgressBar extends StatelessWidget {
+  const _ProgressBar({required this.value});
+
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    // Angkanya sudah dibacakan dari keterangan di atasnya.
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: LinearProgressIndicator(
+          value: value.clamp(0, 1),
+          minHeight: 6,
+          color: value >= 1 ? p.done : p.blockPartial,
+          backgroundColor: p.sunken,
+        ),
+      ),
+    );
+  }
+}
+
 /// Ikon kecil + teks. Teks turun baris di kolom sempit, tidak overflow.
 class _Detail extends StatelessWidget {
-  const _Detail({super.key, required this.icon, required this.text, this.color});
+  const _Detail({super.key, this.icon, required this.text, this.color});
 
-  final IconData icon;
+  final IconData? icon;
   final String text;
   final Color? color;
 
@@ -370,11 +333,13 @@ class _Detail extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: Icon(icon, size: 15, color: effective),
-        ),
-        const SizedBox(width: 5),
+        if (icon != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 15, color: effective),
+          ),
+          const SizedBox(width: 4),
+        ],
         Flexible(
           child: Text(
             text,

@@ -132,7 +132,7 @@ void main() {
       await tester.pumpAndSettle();
       final scene = tester.widget<BlockCalendar>(find.byType(BlockCalendar));
       expect((scene.days.last.done, scene.days.last.scheduled), (1, 2));
-      expect(find.text('Hari ini: 1 dari 2 selesai'), findsOneWidget);
+      expect(find.text('1 dari 2'), findsOneWidget);
     });
 
     testWidgets('meliburkan satu rutinitas mengurangi target di semua angka',
@@ -146,8 +146,9 @@ void main() {
       await tester.pumpWidget(harness(reduceMotion: true, const DashboardScreen()));
       await tester.pumpAndSettle();
       expect(find.text('1 dari 1'), findsOneWidget);
-      expect(find.text('Hari ini: 1 rutinitas, semua selesai'), findsOneWidget);
-      expect(find.text('1 target'), findsOneWidget);
+      expect(find.text('semua selesai hari ini'), findsOneWidget);
+      final scene = tester.widget<BlockCalendar>(find.byType(BlockCalendar));
+      expect((scene.days.last.done, scene.days.last.scheduled), (1, 1));
       expect(find.text('Diliburkan'), findsOneWidget);
       expect(find.text('Senang'), findsOneWidget);
     });
