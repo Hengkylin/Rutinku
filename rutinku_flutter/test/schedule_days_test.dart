@@ -314,7 +314,6 @@ void main() {
       ));
       await tester.pumpAndSettle(const Duration(seconds: 3));
 
-      expect(find.text('1 target'), findsOneWidget);
       expect(find.text('0 dari 1'), findsOneWidget);
     });
   });

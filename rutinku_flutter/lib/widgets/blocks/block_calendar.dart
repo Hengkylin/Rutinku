@@ -12,7 +12,7 @@ import 'block_geometry.dart';
 
 /// 28 hari terakhir sebagai papan balok 3D: 4 baris minggu, 7 kolom hari,
 /// hari ini di sudut kanan depan. Tinggi balok = bagian rutinitas yang
-/// selesai; lime = semuanya selesai.
+/// selesai; toska = semuanya selesai.
 ///
 /// Geser mendatar untuk memutar, ketuk balok (atau tombol panah saat fokus)
 /// untuk memilih hari. Bentuknya mengambil kalender di logo RutinKu.
@@ -264,7 +264,7 @@ class _BlockCalendarPainter extends CustomPainter {
       return Color.lerp(palette.blockSlab, palette.blockEmpty, 0.45)!;
     }
     if (day.done == 0) return palette.blockEmpty;
-    return day.isComplete ? palette.lime : palette.blockPartial;
+    return day.isComplete ? palette.done : palette.blockPartial;
   }
 
   BlockCamera _camera(Size size) => BlockCamera(

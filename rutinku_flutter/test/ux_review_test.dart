@@ -222,7 +222,7 @@ void main() {
       await tester.pumpWidget(app(const DashboardScreen()));
       await tester.pumpAndSettle(const Duration(seconds: 3));
 
-      expect(find.byTooltip('Tambah rutinitas'), findsOneWidget);
+      expect(find.bySemanticsLabel('Tambah rutinitas'), findsOneWidget);
       expect(find.byTooltip('Cloud Sync'), findsOneWidget);
       expect(find.byTooltip('Pengingat'), findsOneWidget);
       // Huruf tes lebih lebar dari Roboto, jadi kartu ketiga perlu digulir.
@@ -231,8 +231,6 @@ void main() {
         const Offset(0, -260),
       );
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Edit rutinitas'), findsNWidgets(3));
-      expect(find.byTooltip('Abadikan Momen'), findsNWidgets(3));
       expect(
         find.bySemanticsLabel('Tandai "Baca Buku" selesai'),
         findsOneWidget,

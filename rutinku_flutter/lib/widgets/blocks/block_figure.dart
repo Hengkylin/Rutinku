@@ -162,7 +162,7 @@ class _FigurePainter extends CustomPainter {
           color: heights[i] == 0
               ? palette.blockEmpty
               : heights[i] >= 1
-                  ? palette.lime
+                  ? palette.done
                   : palette.blockPartial,
           edge: heights[i] >= 1 ? palette.blockEdge : null,
         ),

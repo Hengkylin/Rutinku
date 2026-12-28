@@ -77,11 +77,11 @@ flutter run -d <device_id>
    - **Masukkan kode:** ketik **kode 6 digit** dari email terbaru, lalu tekan **Verifikasi Kode**. Kode salah/kedaluwarsa menampilkan SnackBar merah; tekan **Kirim ulang kode** untuk meminta kode baru (kode lama tidak berlaku lagi).
    - **Password baru:** isi **Password Baru** dan **Konfirmasi Password Baru** (minimal 6 karakter dan harus sama), tekan **Simpan Password**, lalu aplikasi kembali ke Beranda.
 2. **Manajemen Kebiasaan & Abadikan Momen (`DashboardScreen`):**
-   - Tekan tombol **`+`** untuk memilih templat kebiasaan atau membuat kebiasaan kustom (beserta jam pengingat opsional).
-   - Isi **Target harian** (default 1) dan **Satuan** (opsional, mis. "gelas") untuk kebiasaan progresif. Kebiasaan dengan target > 1 menampilkan progres `n / target satuan` dan tombol **[+]** di kartunya; popup **"Target tercapai"** muncul sekali saat target terpenuhi (tutup dengan **Lanjutkan**), lalu tombol berganti menjadi centang hijau. Target 1 tetap memakai tombol centang biasa.
+   - Tekan **Tambah** di samping judul "Kebiasaan hari ini" untuk memilih templat kebiasaan atau membuat kebiasaan kustom (beserta jam pengingat opsional).
+   - Isi **Target harian** (default 1) dan **Satuan** (opsional, mis. "gelas") untuk kebiasaan progresif. Kebiasaan dengan target > 1 menampilkan progres `n dari target satuan` dan tombol **[+]** di kartunya; popup **"Target tercapai"** muncul sekali saat target terpenuhi (tutup dengan **Lanjutkan**), lalu tombol berganti menjadi centang toska. Target 1 tetap memakai tombol centang biasa.
    - Ketuk kartu kebiasaan (atau tekan lama) untuk membuka menu **Catat Refleksi / Status**, **Edit Kebiasaan**, dan **Hapus Kebiasaan**.
    - Geser kalender balok di atas daftar untuk memutarnya; ketuk satu balok untuk melihat hasil hari itu.
-   - Ketuk ikon kamera pada kartu kebiasaan untuk menjalankan fitur **Abadikan Momen** (*Visual Habit Journal*) menggunakan kamera perangkat.
+   - Ketuk kartu kebiasaan lalu pilih **Abadikan Momen** untuk menjalankan fitur **Abadikan Momen** (*Visual Habit Journal*) menggunakan kamera perangkat.
 3. **Cloud Sync (`SyncScreen`):**
    - Ketuk ikon *cloud sync* di bagian atas Dashboard untuk melihat data di Supabase, melakukan **Backup Data Lokal ke Cloud**, **Restore Cloud ke Perangkat Ini**, atau **Logout**.
 4. **Analitik (`AnalyticsScreen`):**
@@ -97,6 +97,8 @@ flutter run -d <device_id>
 7. **Update Aplikasi (`UpdateSheet`):**
    - Saat ada rilis stabil yang lebih baru, lembar "RutinKu x.y.z tersedia" muncul beserta catatan perubahannya. Tekan **Update sekarang** untuk mengunduh, lalu konfirmasi di dialog Android; atau **Nanti** untuk menunda 3 hari.
    - Untuk mengecek sendiri, buka **Milikku → Update Aplikasi**.
+8. **Panduan Awal (`OnboardingScreen`):**
+   - Muncul sekali saat aplikasi pertama dibuka. Tekan **Lanjut** untuk mengenal fitur dan mengatur preferensi, atau **Lewati**. Bisa dibuka lagi di **Milikku → Panduan Aplikasi**.
 
 > Saat pertama kali dibuka atau saat fitur terkait digunakan, aplikasi meminta izin notifikasi (Android 13+), izin alarm presisi (Android 12+/14+), serta izin kamera ketika mengambil foto momen. Jika izin **ditolak**, aplikasi tetap berjalan normal tanpa *crash*.
 
@@ -156,7 +158,7 @@ Konfigurasi berikut sudah diterapkan di project (tidak perlu diubah manual):
 ## 6. Pengujian Otomatis & Analisis Kode
 
 ```bash
-# Seluruh unit test & widget test (590 test)
+# Seluruh unit test & widget test (639 test)
 flutter test
 
 # Pengujian update dari dalam aplikasi: versi, rilis GitHub, unduhan, izin, lembar update, & konfigurasi tanda tangan

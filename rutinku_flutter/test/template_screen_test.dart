@@ -133,8 +133,11 @@ void main() {
       // Wait for initial fetch
       await tester.pumpAndSettle(const Duration(seconds: 3));
 
-      // Tap FAB to open TemplateScreen
-      await tester.tap(find.byType(FloatingActionButton));
+      // Tombol di layar kosong membuka TemplateScreen
+      await tester.ensureVisible(
+        find.byKey(const Key('dashboard_first_habit_button')),
+      );
+      await tester.tap(find.byKey(const Key('dashboard_first_habit_button')));
       await tester.pumpAndSettle();
 
       // Tap a template

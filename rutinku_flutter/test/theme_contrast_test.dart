@@ -27,7 +27,10 @@ void main() {
         'muted di surface': (p.muted, p.surface),
         'muted di sunken': (p.muted, p.sunken),
         'onPrimary di primary': (p.onPrimary, p.primary),
-        'onLime di lime': (p.onLime, p.lime),
+        'onDone di done': (p.onDone, p.done),
+        'onBrand di brand': (p.onBrand, p.brand),
+        'ink di blockSlab': (p.ink, p.blockSlab),
+        'muted di blockSlab': (p.muted, p.blockSlab),
         'success di surface': (p.success, p.surface),
         'success di background': (p.success, p.background),
         'danger di surface': (p.danger, p.surface),
@@ -47,6 +50,9 @@ void main() {
       final graphics = <String, (Color, Color)>{
         'control di surface': (p.control, p.surface),
         'control di background': (p.control, p.background),
+        'control di sunken': (p.control, p.sunken),
+        'primary di background': (p.primary, p.background),
+        'blockPartial di sunken': (p.blockPartial, p.sunken),
         'blockPartial di blockSlab': (p.blockPartial, p.blockSlab),
         'blockPartial di surface': (p.blockPartial, p.surface),
       };

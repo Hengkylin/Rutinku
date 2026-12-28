@@ -25,7 +25,7 @@ Membantu pengguna (pelajar, mahasiswa, pekerja) membangun kebiasaan baru secara 
 * **Satu sumber logika:** perubahan record (`toggleCheckIn`, `incrementProgress`, `decrementProgress`) ditulis sekali di `HabitModel` dan dipakai bersama oleh notifier (*optimistic UI*) dan repository (penyimpanan). Aturan input hanya ada di `Validators`; statistik hanya di `AnalyticsService`.
 * **Tanggal "hari ini"** diambil dari `todayProvider`/`clockProvider`, bukan `DateTime.now()` di widget, agar tampilan berganti hari otomatis dan tes bisa memakai tanggal tetap.
 * **Error & log:** setiap `catch` yang mengubah error menjadi pesan pengguna mencatat error aslinya lebih dulu (`AppLogger`). Password, kode OTP, dan token tidak pernah dicatat; email disamarkan.
-* **Tampilan:** arah desain dan alasannya ada di `DESIGN.md` di root repo. Warna hanya dari `AppPalette.of(context)` (tema terang & gelap), tidak ada `Color(0x...)` atau `Colors.x` di luar `lib/theme/`. Lime hanya berarti "sudah selesai". Nama hari dan bulan lewat `DateId`.
+* **Tampilan:** arah desain dan alasannya ada di `DESIGN.md` di root repo. Warna hanya dari `AppPalette.of(context)` (tema terang & gelap), tidak ada `Color(0x...)` atau `Colors.x` di luar `lib/theme/`. Toska hanya berarti "sudah selesai". Nama hari dan bulan lewat `DateId`.
 * **Komponen bersama:** `PrimaryButton`, `showAppSnackBar`, `authInputDecoration`, `AuthHeader`, `ReminderTimeField`, `ScheduleDaysField`, `HabitTargetFields`; tidak menulis ulang tampilan yang sama di layar lain.
 * **Pengujian:** tes tidak pernah menghubungi Supabase sungguhan atau plugin perangkat (mock `mocktail`, `SharedPreferences.setMockInitialValues`, override provider). `flutter analyze` harus bersih dan seluruh tes hijau; CI membatalkan build & deploy jika ada yang gagal.
 
@@ -142,6 +142,7 @@ flowchart LR
    * **Alur:** izin memasang → unduh ke folder cache (`update/`) → cocokkan ukuran & SHA-256 → `AppUpdater.verify()` membandingkan nama paket, versi, `minSdk`, dan tanda tangan dengan aplikasi terpasang → `PackageInstaller` menampilkan dialog konfirmasi Android. Pengalihan unduhan hanya diikuti ke HTTPS milik GitHub.
    * **Kegagalan:** setiap penyebab adalah satu nilai `UpdateProblem` beserta pesan untuk pengguna. Kegagalan pengecekan otomatis hanya masuk log (`rutinku.update`).
    * **Data:** Android mempertahankan data aplikasi karena `applicationId` dan tanda tangannya sama. Syaratnya, APK rilis memakai satu kunci tetap (`RUTINKU_KEYSTORE_*` di GitHub Secrets) dan nama tag sama dengan versi di `pubspec.yaml`; CI menggagalkan tag yang tidak memenuhi keduanya.
+14. **Panduan Awal & Preferensi:** `OnboardingScreen` muncul sekali per HP sebelum Login atau Beranda (juga setelah update dari versi tanpa panduan) dan bisa dibuka lagi dari **Milikku → Panduan Aplikasi**. Tiga halaman mengenalkan fitur; halaman keempat mengatur tema, izin notifikasi, dan jam pengingat bawaan (`defaultReminderProvider`) yang mengisi form tambah rutinitas. `main()` membaca `OnboardingStore` sebelum layar pertama, dan selama panduan tampil izin notifikasi diminta oleh panduan itu.
 
 ## 6. Entitas & Skema Penyimpanan Data
 
@@ -198,6 +199,8 @@ Keamanan & pembuatan baris (migration `create_users_profile_table`, Desember 202
 | `<kunci>__<userId>` | Simpanan data akun lain yang sedang tidak login |
 | `sb-<project-ref>-auth-token` (secure storage) | Sesi login Supabase, terenkripsi Android Keystore |
 | `rutinku_theme_mode` | Pilihan tema: `system`, `light`, atau `dark` |
+| `rutinku_onboarding_done` | Panduan awal sudah selesai atau dilewati |
+| `rutinku_default_reminder` | Jam pengingat bawaan "HH:mm" untuk rutinitas baru; kosong = tanpa pengingat |
 | `rutinku_update_checked_at`, `rutinku_update_release` | Waktu cek update terakhir dan rilis stabil yang ditemukan |
 | `rutinku_update_snoozed_version`, `rutinku_update_snoozed_until` | Pemberitahuan update yang ditunda |
 | `update/rutinku-<versi>.apk` (folder cache) | APK yang sudah diunduh dan diperiksa; dihapus setelah terpasang |
@@ -260,6 +263,7 @@ rutinku_flutter/
 │   │   ├── habit_notifier.dart           # AsyncNotifier kebiasaan (Optimistic UI, check-in, foto momen)
 │   │   ├── today_notifier.dart           # todayProvider: tanggal aktif, berganti otomatis saat 00:00 & resume
 │   │   ├── profile_notifier.dart         # ProfileNotifier (AsyncNotifier autoDispose): muat, retry, simpan profil
+│   │   ├── default_reminder_notifier.dart # defaultReminderProvider: jam pengingat bawaan rutinitas baru
 │   │   ├── theme_mode_notifier.dart      # themeModeProvider: Sistem / Terang / Gelap, tersimpan di perangkat
 │   │   ├── assistant_notifier.dart       # Percakapan Asisten (hanya di memori)
 │   │   ├── update_notifier.dart          # updateProvider: cek, tunda, izin, unduh, & pasang update
@@ -271,6 +275,7 @@ rutinku_flutter/
 │   │   ├── app_logger.dart               # AppLogger: log ke logcat + file berotasi, penangkap error tak tertangkap
 │   │   ├── app_updater.dart              # AppUpdater: jembatan ke AppUpdater.kt (izin, periksa APK, pasang)
 │   │   ├── secure_session_storage.dart   # Sesi login Supabase terenkripsi (Keystore) + migrasi dari SharedPreferences
+│   │   ├── onboarding_store.dart         # Catatan panduan awal sudah selesai
 │   │   ├── session_policy.dart           # Batas umur sesi/token: logout otomatis 7 hari setelah login
 │   │   ├── analytics_service.dart        # AnalyticsService: statistik kebiasaan (per hari, konsistensi, hari terlewat, komparasi mingguan)
 │   │   ├── assistant_service.dart        # AssistantService: jawaban, ringkasan, & saran Asisten dari data lokal
@@ -300,6 +305,7 @@ rutinku_flutter/
 │   │   ├── forgot_password_screen.dart   # Halaman Lupa Password, kirim kode reset 6 digit (/forgot-password)
 │   │   ├── verify_reset_code_screen.dart # Halaman Masukkan Kode (verifyOTP recovery & kirim ulang kode)
 │   │   ├── update_password_screen.dart   # Halaman Password Baru setelah kode terverifikasi
+│   │   ├── onboarding_screen.dart        # Panduan awal: 3 halaman fitur + 1 halaman preferensi
 │   │   ├── main_screen.dart              # Kerangka navigasi (Tugas, Kalender, Analitik, Asisten, Milikku)
 │   │   ├── dashboard_screen.dart         # Halaman utama: progres hari ini, kalender balok 3D, daftar kebiasaan, & Abadikan Momen
 │   │   ├── calendar_screen.dart          # Halaman kalender riwayat check-in & galeri momen harian
@@ -310,6 +316,9 @@ rutinku_flutter/
 │   └── widgets/                          # Komponen UI modular yang reusable
 │       ├── blocks/                       # Balok 3D: block_calendar, block_geometry, week_blocks, block_check_button, block_figure
 │       ├── month_grid.dart               # Kalender bulan/minggu di halaman Kalender (tiap tanggal = tombol dengan hasilnya)
+│       ├── calendar_sheet.dart           # CalendarSheet: lembar kalender dari logo (Beranda & panduan)
+│       ├── theme_mode_picker.dart        # Pilihan tema (panduan & Milikku)
+│       ├── default_reminder_picker.dart  # Pilihan jam pengingat bawaan (panduan & Pengingat)
 │       ├── page_parts.dart               # AppPanel, judul halaman, StateMessage, ShareBar
 │       ├── habit_actions.dart            # deleteHabitWithUndo & showHabitMenu
 │       ├── add_habit_bottom_sheet.dart   # Bottom sheet tambah kebiasaan & habit stacking
@@ -331,7 +340,9 @@ rutinku_flutter/
 ├── android/app/src/main/kotlin/.../AppUpdater.kt  # Izin memasang, pemeriksaan APK, & PackageInstaller
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (590 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (639 Unit & Widget Test)
+│   ├── onboarding_test.dart              # Panduan awal: kapan muncul, navigasi, izin, preferensi, layar kecil
+│   ├── habit_menu_test.dart              # Kartu ringkas & menu rutinitas, Beranda di layar pendek
 │   ├── support/app_harness.dart          # Pembungkus tes: tema, jam tetap, repository asli tanpa notifikasi
 │   ├── support/update_fakes.dart         # GitHub & sisi Android tiruan untuk test update
 │   ├── update_model_test.dart            # Perbandingan versi, pilihan rilis, catatan rilis, APK yang tidak cocok

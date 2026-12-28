@@ -123,19 +123,25 @@ class NotificationService {
       _log.fine('Izin notifikasi iOS dilewati', e);
     }
 
-    // 4. Status akhir izin notifikasi Android, agar UI bisa memberi tahu
-    //    pengguna jika pengingat tidak akan muncul.
+    // 4. Status akhir, agar UI bisa memberi tahu pengguna jika pengingat tidak
+    //    akan muncul.
+    final enabled = await permissionStatus();
+    _log.info('Izin notifikasi: ${switch (enabled) {
+      true => 'aktif',
+      false => 'ditolak',
+      null => 'tidak diketahui',
+    }}');
+    return enabled;
+  }
+
+  /// Status izin notifikasi tanpa menampilkan permintaan apa pun: `true`
+  /// aktif, `false` belum, `null` tidak diketahui (mis. bukan Android / tes).
+  Future<bool?> permissionStatus() async {
     try {
-      final enabled = await _notificationsPlugin
+      return await _notificationsPlugin
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.areNotificationsEnabled();
-      _log.info('Izin notifikasi: ${switch (enabled) {
-        true => 'aktif',
-        false => 'ditolak',
-        null => 'tidak diketahui',
-      }}');
-      return enabled;
     } catch (e) {
       _log.fine('Status izin notifikasi tidak dapat dibaca', e);
       return null;

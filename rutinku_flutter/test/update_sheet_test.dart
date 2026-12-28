@@ -84,7 +84,7 @@ void main() {
       await openMain(tester);
       expect(byKey('main_navigation_bar').evaluate().isNotEmpty ||
           byKey('main_navigation_rail').evaluate().isNotEmpty, isTrue);
-      expect(byKey('dashboard_add_button'), findsOneWidget);
+      expect(byKey('dashboard_first_habit_button'), findsOneWidget);
       expect(byKey('update_sheet'), findsNothing);
 
       repository.fetchGate!.complete();
@@ -119,7 +119,7 @@ void main() {
       repository.fetchGate = Completer<void>();
       await openMain(tester);
       unawaited(AddHabitBottomSheet.show(
-        tester.element(byKey('dashboard_add_button')),
+        tester.element(byKey('dashboard_first_habit_button')),
       ));
       await tester.pumpAndSettle();
 

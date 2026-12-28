@@ -166,6 +166,10 @@ class HabitModel {
 
   static String _dateKey(DateTime date) => DateId.key(date);
 
+  /// Progres untuk ditampilkan, mis. "3 dari 8 gelas".
+  String progressText(int value) =>
+      '$value dari $targetValue${unit == null ? '' : ' $unit'}';
+
   /// Selesai jika: target 1 → status record 'completed';
   /// target > 1 → `currentValue` record sudah mencapai target.
   bool isCompletedOn(DateTime date) {

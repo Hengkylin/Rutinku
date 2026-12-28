@@ -8,6 +8,7 @@ import '../services/notification_service.dart';
 import '../theme/app_palette.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/blocks/block_figure.dart';
+import '../widgets/default_reminder_picker.dart';
 import '../widgets/edit_habit_bottom_sheet.dart';
 import '../widgets/page_parts.dart';
 
@@ -169,6 +170,14 @@ class ReminderScreen extends ConsumerWidget {
             );
           },
         ),
+        const SizedBox(height: 28),
+        const SectionTitle(
+          'Jam untuk rutinitas baru',
+          detail: 'Terisi otomatis saat menambah rutinitas. Yang sudah ada '
+              'tidak berubah.',
+        ),
+        const SizedBox(height: 8),
+        const DefaultReminderPicker(),
       ],
     );
   }

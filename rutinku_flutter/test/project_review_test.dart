@@ -134,9 +134,9 @@ void main() {
       await tester.tap(find.byKey(Key('habit_done_$id')));
       await tester.pumpAndSettle();
 
-      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.text('1 dari 2'), findsOneWidget);
       expect(find.byKey(Key('habit_increment_$id')), findsOneWidget);
-      expect(find.text('Progres dikurangi: 1 / 2'), findsOneWidget);
+      expect(find.text('Progres dikurangi: 1 dari 2'), findsOneWidget);
     });
   });
 
