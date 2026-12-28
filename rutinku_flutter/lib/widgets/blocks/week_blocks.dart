@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/habit_model.dart';
+import '../../services/analytics_service.dart';
 import '../../theme/app_palette.dart';
 import '../../utils/date_id.dart';
 import 'block_geometry.dart';
@@ -21,22 +22,14 @@ class WeekBlocks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cells = <_Cell>[];
-    var done = 0;
-    var scheduled = 0;
     for (var i = 6; i >= 0; i--) {
       final day = DateId.shift(today, -i);
       final record = habit.getRecordOn(day);
       if (habit.isCompletedOn(day)) {
         cells.add(const _Cell(1, _CellKind.done));
-        if (habit.isScheduledOn(day)) {
-          done++;
-          scheduled++;
-        }
       } else if (!habit.isScheduledOn(day) || record?.status == 'rest') {
         cells.add(const _Cell(0, _CellKind.off));
-        if (habit.isScheduledOn(day)) scheduled++;
       } else {
-        scheduled++;
         final value = record?.currentValue ?? 0;
         final share = habit.targetValue > 1 ? value / habit.targetValue : 0.0;
         cells.add(_Cell(
@@ -46,8 +39,14 @@ class WeekBlocks extends StatelessWidget {
       }
     }
 
+    // Angka yang dibacakan sama dengan Dashboard dan Analitik: hari libur dan
+    // hari sebelum rutinitas dibuat bukan target.
+    final week = AnalyticsService([habit], now: today).weekTally(0);
     return Semantics(
-      label: '7 hari terakhir: $done dari $scheduled hari terjadwal selesai',
+      label: week.scheduled == 0
+          ? '7 hari terakhir: tidak ada hari terjadwal'
+          : '7 hari terakhir: ${week.done} dari ${week.scheduled} '
+              'hari terjadwal selesai',
       child: CustomPaint(
         size: const Size(width, height),
         painter: _WeekPainter(cells, AppPalette.of(context)),

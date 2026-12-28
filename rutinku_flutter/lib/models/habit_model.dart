@@ -343,6 +343,26 @@ class HabitModel {
     );
   }
 
+  /// Mengembalikan salinan habit dengan target harian [target].
+  ///
+  /// Check-in biasa (target 1) tidak menyimpan angka, sedangkan target > 1
+  /// menilai "selesai" dari angka. Saat kebiasaan biasa diberi target angka,
+  /// hari yang sudah dicentang diisi penuh sampai target baru agar tetap
+  /// selesai (streak & analitik tidak jatuh ke 0). Antar target angka (mis. 4
+  /// menjadi 8) angka yang tercatat dibiarkan dan dinilai dengan target baru.
+  HabitModel withTarget(int target) {
+    if (targetValue > 1 || target <= 1) return copyWith(targetValue: target);
+    return copyWith(
+      targetValue: target,
+      records: [
+        for (final r in records)
+          r.status == 'completed' && r.currentValue < target
+              ? r.copyWith(currentValue: target)
+              : r,
+      ],
+    );
+  }
+
   int get streakCount => streakCountOn(DateTime.now());
 
   /// Streak dihitung mundur dari tanggal [date] (bukan selalu hari ini),

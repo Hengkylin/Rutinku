@@ -42,6 +42,10 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
   /// `null` = belum ada status (rutinitas belum dikerjakan). Tidak dipilihkan
   /// "Selesai" agar menulis catatan tidak ikut menandai rutinitas selesai.
   String? _status;
+
+  /// Status saat sheet dibuka, untuk memberi tahu bila simpan akan
+  /// menghapusnya.
+  String? _initialStatus;
   String? _mood;
   late final TextEditingController _noteController;
   bool _isSaving = false;
@@ -59,6 +63,7 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
             'rest' => 'rest',
             _ => null,
           };
+    _initialStatus = _status;
     _mood = record?.mood;
     _noteController = TextEditingController(text: record?.note ?? '');
   }
@@ -68,6 +73,20 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
     _noteController.dispose();
     super.dispose();
   }
+
+  /// Akibat pilihan status saat disimpan.
+  String get _statusHint => switch (_status) {
+        'completed' => 'Dihitung selesai dan menambah hari beruntun.',
+        'skipped' => 'Dihitung terlewat dan memutus hari beruntun.',
+        'rest' => 'Tidak dihitung, hari beruntun tetap aman.',
+        _ => switch (_initialStatus) {
+            null => 'Belum dipilih. Catatan tetap bisa disimpan.',
+            'completed' when widget.habit.targetValue > 1 =>
+              'Tanda selesai akan dihapus dan progres kembali ke 0.',
+            'completed' => 'Tanda selesai akan dihapus.',
+            _ => 'Status akan dihapus. Rutinitas kembali belum dikerjakan.',
+          },
+      };
 
   Future<void> _handleSave() async {
     final note = _noteController.text.trim();
@@ -149,12 +168,8 @@ class _ReflectionBottomSheetState extends ConsumerState<ReflectionBottomSheet> {
           ),
           const SizedBox(height: 8),
           Text(
-            switch (_status) {
-              'completed' => 'Dihitung selesai dan menambah hari beruntun.',
-              'skipped' => 'Dihitung terlewat dan memutus hari beruntun.',
-              'rest' => 'Tidak dihitung, hari beruntun tetap aman.',
-              _ => 'Belum dipilih. Catatan tetap bisa disimpan.',
-            },
+            _statusHint,
+            key: const Key('reflection_status_hint'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 20),

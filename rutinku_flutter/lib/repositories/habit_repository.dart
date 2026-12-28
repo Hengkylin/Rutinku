@@ -208,13 +208,12 @@ class HabitRepository {
       final habits = await fetchHabits();
       final index = habits.indexWhere((h) => h.id == id);
       if (index != -1) {
-        final updatedHabit = habits[index].copyWith(
+        final updatedHabit = habits[index].withTarget(targetValue).copyWith(
           title: title,
           category: category,
           reminderTime: reminderTime,
           parentHabitId: parentHabitId,
           clearParentHabitId: parentHabitId == null,
-          targetValue: targetValue,
           unit: unit,
           clearUnit: unit == null,
           scheduledDays: scheduledDays,
@@ -270,6 +269,22 @@ class HabitRepository {
       habits[index] = updated;
       await _saveHabitsToStorage(habits);
       await _refreshReminderAfterRecordChange(habits[index], date);
+    });
+  }
+
+  /// Mengganti SELURUH daftar dengan [habits] (data dari cloud), hanya jika
+  /// isi penyimpanan masih persis [expectedJson]. `false` = data HP sudah
+  /// berubah sejak dibaca (mis. pengguna baru saja mencentang) dan tidak ada
+  /// yang ditimpa. Pengingat disusun ulang oleh pemanggil.
+  Future<bool> replaceAll(
+    List<HabitModel> habits, {
+    required String? expectedJson,
+  }) {
+    return _locked(() async {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getString(_storageKey) != expectedJson) return false;
+      await _saveHabitsToStorage(habits);
+      return true;
     });
   }
 

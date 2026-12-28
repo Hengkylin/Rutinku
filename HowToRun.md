@@ -152,7 +152,7 @@ Konfigurasi berikut sudah diterapkan di project (tidak perlu diubah manual):
 ## 6. Pengujian Otomatis & Analisis Kode
 
 ```bash
-# Seluruh unit test & widget test (471 test)
+# Seluruh unit test & widget test (502 test)
 flutter test
 
 # Pengujian tampilan baru: kontras kedua tema, pilihan tema, kalender balok 3D, & bug yang diperbaiki
