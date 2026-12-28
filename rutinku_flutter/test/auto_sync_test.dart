@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -71,14 +72,23 @@ void main() {
   late MockSyncRepository repo;
   var resyncCalls = 0;
 
+  /// Isi cloud tiruan: dibaca oleh fetch, ditulis oleh backup.
+  var cloudHabits = <HabitModel>[];
+
   setUp(() {
     resyncCalls = 0;
     repo = MockSyncRepository();
     when(() => repo.isLoggedIn).thenReturn(true);
     when(() => repo.currentUserId).thenReturn('user-a');
     when(() => repo.currentUserEmail).thenReturn('user@rutinku.com');
-    when(() => repo.fetchHabitsFromCloud()).thenAnswer((_) async => []);
-    when(() => repo.backupHabitsToCloud()).thenAnswer((_) async => true);
+    cloudHabits = [];
+    when(() => repo.fetchHabitsFromCloud())
+        .thenAnswer((_) async => cloudHabits);
+    when(() => repo.backupHabitsToCloud()).thenAnswer((_) async {
+      final prefs = await SharedPreferences.getInstance();
+      cloudHabits = decode(prefs.getString(HabitRepository.storageKey) ?? '[]');
+      return true;
+    });
   });
 
   Future<void> setLocal(List<HabitModel> habits,
@@ -137,15 +147,9 @@ void main() {
       await setLocal([]);
       final cloud = [habit('x'), habit('y')];
       when(() => repo.fetchHabitsFromCloud()).thenAnswer((_) async => cloud);
-      when(() => repo.restoreHabitsFromCloud()).thenAnswer((_) async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(HabitRepository.storageKey, encode(cloud));
-        return cloud;
-      });
       final c = makeContainer();
       await wait(100);
 
-      verify(() => repo.restoreHabitsFromCloud()).called(1);
       verifyNever(() => repo.backupHabitsToCloud());
       expect(statusOf(c), AutoSyncStatus.synced);
       final habits = await c.read(habitNotifierProvider.future);
@@ -185,7 +189,6 @@ void main() {
 
       expect(statusOf(c), AutoSyncStatus.synced);
       verifyNever(() => repo.backupHabitsToCloud());
-      verifyNever(() => repo.restoreHabitsFromCloud());
     });
 
     test('data berbeda & HP belum pernah sinkron -> conflict, cloud aman',
@@ -198,20 +201,6 @@ void main() {
 
       expect(statusOf(c), AutoSyncStatus.conflict);
       verifyNever(() => repo.backupHabitsToCloud());
-      verifyNever(() => repo.restoreHabitsFromCloud());
-    });
-
-    test('data berbeda & HP pernah sinkron -> data HP di-backup', () async {
-      await setLocal([habit('a')], extra: {
-        AutoSyncNotifier.lastSyncKey: DateTime(2026, 11, 20).toIso8601String(),
-      });
-      when(() => repo.fetchHabitsFromCloud())
-          .thenAnswer((_) async => [habit('b')]);
-      final c = makeContainer();
-      await wait();
-
-      verify(() => repo.backupHabitsToCloud()).called(1);
-      expect(statusOf(c), AutoSyncStatus.synced);
     });
 
     test('cloud tidak bisa dihubungi -> error', () async {
@@ -222,6 +211,293 @@ void main() {
       await wait();
 
       expect(statusOf(c), AutoSyncStatus.error);
+    });
+  });
+
+  group('Sinkron otomatis - sisi mana yang terbaru', () {
+    final a = habit('a');
+    final b = habit('b');
+    final c1 = habit('c');
+    final lastSync = {
+      AutoSyncNotifier.lastSyncKey: DateTime(2026, 11, 20).toIso8601String(),
+    };
+
+    /// HP yang terakhir sinkron saat isinya [base].
+    Map<String, Object> syncedWith(List<HabitModel> base,
+            {bool pending = false}) =>
+        {
+          ...lastSync,
+          AutoSyncNotifier.baseKey: encode(base),
+          AutoSyncNotifier.pendingKey: pending,
+        };
+
+    Future<List<String>> localIds() async {
+      final prefs = await SharedPreferences.getInstance();
+      return decode(prefs.getString(HabitRepository.storageKey) ?? '[]')
+          .map((h) => h.id)
+          .toList();
+    }
+
+    List<String> cloudIds() => cloudHabits.map((h) => h.id).toList();
+
+    void resume() {
+      WidgetsBinding.instance
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
+
+    test('semua dihapus saat offline -> penghapusan dikirim, tidak hidup lagi',
+        () async {
+      await setLocal([], extra: syncedWith([a, b], pending: true));
+      cloudHabits = [a, b];
+      final c = makeContainer();
+      await wait();
+
+      expect(await localIds(), isEmpty);
+      expect(cloudIds(), isEmpty);
+      expect(statusOf(c), AutoSyncStatus.synced);
+    });
+
+    test('semua dihapus saat sakelar mati -> tetap tidak hidup lagi',
+        () async {
+      await setLocal([], extra: syncedWith([a, b]));
+      cloudHabits = [a, b];
+      makeContainer();
+      await wait();
+
+      expect(await localIds(), isEmpty);
+      expect(cloudIds(), isEmpty);
+    });
+
+    test('hanya HP lain yang berubah -> data cloud diambil, bukan ditimpa',
+        () async {
+      await setLocal([a], extra: syncedWith([a]));
+      cloudHabits = [a, b];
+      final c = makeContainer();
+      await wait(100);
+
+      verifyNever(() => repo.backupHabitsToCloud());
+      expect(await localIds(), ['a', 'b']);
+      expect((await c.read(habitNotifierProvider.future)).length, 2);
+      expect(resyncCalls, 1);
+      expect(statusOf(c), AutoSyncStatus.synced);
+    });
+
+    test('HP ini dan HP lain sama-sama berubah -> conflict, tidak ada yang '
+        'ditimpa', () async {
+      await setLocal([a, c1], extra: syncedWith([a], pending: true));
+      cloudHabits = [a, b];
+      final c = makeContainer();
+      await wait();
+
+      expect(statusOf(c), AutoSyncStatus.conflict);
+      expect(await localIds(), ['a', 'c']);
+      expect(cloudIds(), ['a', 'b']);
+    });
+
+    test('versi lama (tanpa data pembanding): perubahan tertunda dikirim',
+        () async {
+      await setLocal([], extra: {
+        ...lastSync,
+        AutoSyncNotifier.pendingKey: true,
+      });
+      cloudHabits = [a];
+      makeContainer();
+      await wait();
+
+      expect(await localIds(), isEmpty);
+      expect(cloudIds(), isEmpty);
+    });
+
+    test('versi lama (tanpa data pembanding): berbeda tanpa perubahan '
+        'tertunda -> conflict', () async {
+      await setLocal([a], extra: lastSync);
+      cloudHabits = [b];
+      final c = makeContainer();
+      await wait();
+
+      expect(statusOf(c), AutoSyncStatus.conflict);
+      expect(cloudIds(), ['b']);
+    });
+
+    test('field baru dari pembaruan aplikasi bukan perubahan data', () async {
+      final old = a.toMap()..remove('scheduledDays');
+      await setLocal([a], extra: {
+        ...lastSync,
+        AutoSyncNotifier.baseKey: jsonEncode([old]),
+      });
+      cloudHabits = [a, b];
+      makeContainer();
+      await wait(100);
+
+      expect(await localIds(), ['a', 'b']);
+    });
+
+    test('HP baru, cek awal gagal -> percobaan ulang tidak mengosongkan cloud',
+        () async {
+      await setLocal([]);
+      cloudHabits = [a, b];
+      var calls = 0;
+      when(() => repo.fetchHabitsFromCloud()).thenAnswer((_) async {
+        if (++calls == 1) throw Exception('Failed host lookup');
+        return cloudHabits;
+      });
+      final c = makeContainer();
+      await wait();
+      expect(statusOf(c), AutoSyncStatus.error);
+
+      await wait(150);
+      verifyNever(() => repo.backupHabitsToCloud());
+      expect(cloudIds(), ['a', 'b']);
+      expect(await localIds(), ['a', 'b']);
+      expect(statusOf(c), AutoSyncStatus.synced);
+    });
+
+    test('JSON di HP rusak tidak pernah dikirim', () async {
+      SharedPreferences.setMockInitialValues({
+        HabitRepository.storageKey: '{rusak',
+        ...syncedWith([a], pending: true),
+      });
+      cloudHabits = [a];
+      makeContainer();
+      await wait(100);
+
+      verifyNever(() => repo.backupHabitsToCloud());
+      expect(await localIds(), ['a']);
+    });
+
+    test('rutinitas dicentang selama menunggu cloud tidak tertimpa', () async {
+      await setLocal([a], extra: syncedWith([a]));
+      final gate = Completer<List<HabitModel>>();
+      when(() => repo.fetchHabitsFromCloud()).thenAnswer((_) => gate.future);
+      final c = makeContainer();
+      await wait();
+      final done = a.toggleCheckIn(fixedNow);
+      await (c.read(habitNotifierProvider.notifier) as FakeHabitNotifier)
+          .save([done]);
+      gate.complete([a, b]);
+      await wait();
+
+      expect(statusOf(c), AutoSyncStatus.conflict);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(HabitRepository.storageKey), encode([done]));
+    });
+
+    test('dibuka lagi: perubahan dari HP lain diambil', () async {
+      await setLocal([a], extra: syncedWith([a]));
+      cloudHabits = [a];
+      final c = makeContainer();
+      await wait();
+      cloudHabits = [a, b];
+
+      resume();
+      await wait(100);
+
+      verifyNever(() => repo.backupHabitsToCloud());
+      expect(await localIds(), ['a', 'b']);
+      expect(statusOf(c), AutoSyncStatus.synced);
+    });
+
+    test('dibuka lagi saat offline: tetap synced, perubahan tetap terkirim '
+        'nanti', () async {
+      await setLocal([a], extra: syncedWith([a]));
+      cloudHabits = [a];
+      final c = makeContainer();
+      await wait();
+      when(() => repo.fetchHabitsFromCloud())
+          .thenThrow(Exception('Failed host lookup'));
+
+      resume();
+      await wait();
+      expect(statusOf(c), AutoSyncStatus.synced);
+
+      when(() => repo.fetchHabitsFromCloud())
+          .thenAnswer((_) async => cloudHabits);
+      await (c.read(habitNotifierProvider.notifier) as FakeHabitNotifier)
+          .save([a, c1]);
+      await wait(100);
+      expect(cloudIds(), ['a', 'c']);
+    });
+
+    test('balasan backup hilang di jalan bukan perubahan dari HP lain',
+        () async {
+      await setLocal([a], extra: syncedWith([a]));
+      cloudHabits = [a];
+      final c = makeContainer();
+      await wait();
+      var lost = true;
+      when(() => repo.backupHabitsToCloud()).thenAnswer((_) async {
+        final prefs = await SharedPreferences.getInstance();
+        cloudHabits = decode(prefs.getString(HabitRepository.storageKey)!);
+        if (lost) throw Exception('Connection closed');
+        return true;
+      });
+      final notifier =
+          c.read(habitNotifierProvider.notifier) as FakeHabitNotifier;
+      await notifier.save([a, b]);
+      await wait(45);
+      expect(statusOf(c), AutoSyncStatus.error);
+
+      lost = false;
+      await notifier.save([a, b, c1]);
+      await wait(150);
+      expect(statusOf(c), AutoSyncStatus.synced);
+      expect(cloudIds(), ['a', 'b', 'c']);
+    });
+
+    test('perubahan selama backup berjalan dikirim menyusul', () async {
+      await setLocal([a], extra: syncedWith([a]));
+      cloudHabits = [a];
+      final c = makeContainer();
+      await wait();
+      final notifier =
+          c.read(habitNotifierProvider.notifier) as FakeHabitNotifier;
+      when(() => repo.lastSyncedJson).thenAnswer((_) => encode(cloudHabits));
+      when(() => repo.backupHabitsToCloud()).thenAnswer((_) async {
+        final prefs = await SharedPreferences.getInstance();
+        cloudHabits = decode(prefs.getString(HabitRepository.storageKey)!);
+        if (cloudHabits.length == 2) await notifier.save([a, b, c1]);
+        return true;
+      });
+      await notifier.save([a, b]);
+      await wait(200);
+
+      expect(cloudIds(), ['a', 'b', 'c']);
+      expect(await localIds(), ['a', 'b', 'c']);
+      expect(statusOf(c), AutoSyncStatus.synced);
+    });
+
+    test('perubahan selama Backup manual tidak hilang', () async {
+      await setLocal([a], extra: syncedWith([a]));
+      cloudHabits = [a];
+      final c = makeContainer();
+      await wait();
+      // Yang sampai ke cloud [a], tetapi HP sudah berisi [a, b].
+      when(() => repo.lastSyncedJson).thenReturn(encode([a]));
+      await setLocal([a, b], extra: syncedWith([a]));
+
+      await c.read(autoSyncProvider.notifier).recordManualSync();
+      expect(statusOf(c), AutoSyncStatus.pending);
+      await wait(100);
+      expect(cloudIds(), ['a', 'b']);
+      expect(await localIds(), ['a', 'b']);
+    });
+
+    test('logout selama menunggu cloud: data akun lama tidak ditulis lagi',
+        () async {
+      await setLocal([], extra: {AutoSyncNotifier.ownerKey: 'user-a'});
+      final gate = Completer<List<HabitModel>>();
+      when(() => repo.fetchHabitsFromCloud()).thenAnswer((_) => gate.future);
+      final c = makeContainer();
+      await wait();
+      await c.read(autoSyncProvider.notifier).prepareLogout();
+      gate.complete([a, b]);
+      await wait();
+
+      expect(await localIds(), isEmpty);
+      verifyNever(() => repo.backupHabitsToCloud());
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey(AutoSyncNotifier.baseKey), isFalse);
     });
   });
 
@@ -394,17 +670,11 @@ void main() {
       });
       final cloudA = [habit('a1')];
       when(() => repo.fetchHabitsFromCloud()).thenAnswer((_) async => cloudA);
-      when(() => repo.restoreHabitsFromCloud()).thenAnswer((_) async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(habitsKey, encode(cloudA));
-        return cloudA;
-      });
       final c = makeContainer();
       await wait(100);
 
       // Data akun B tidak pernah dikirim ke cloud akun A.
       verifyNever(() => repo.backupHabitsToCloud());
-      verify(() => repo.restoreHabitsFromCloud()).called(1);
       expect(statusOf(c), AutoSyncStatus.synced);
       final habits = await c.read(habitNotifierProvider.future);
       expect(habits.map((h) => h.id), ['a1']);
@@ -499,11 +769,6 @@ void main() {
       await setLocal([]);
       final cloud = [habit('x')];
       when(() => repo.fetchHabitsFromCloud()).thenAnswer((_) async => cloud);
-      when(() => repo.restoreHabitsFromCloud()).thenAnswer((_) async {
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(HabitRepository.storageKey, encode(cloud));
-        return cloud;
-      });
       makeContainer();
       await wait(100);
 

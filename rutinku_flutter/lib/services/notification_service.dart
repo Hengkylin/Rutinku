@@ -203,7 +203,7 @@ class NotificationService {
         matchDateTimeComponents: DateTimeComponents.time,
       );
       _log.info('Pengingat #$id dijadwalkan harian pukul $hour:$minute '
-          '(berikutnya: $scheduledDate${skipToday ? ', hari ini sudah selesai' : ''})');
+          '(berikutnya: $scheduledDate${skipToday ? ', hari ini tidak perlu lagi' : ''})');
     } catch (e, s) {
       // Mengabaikan pemanggilan native pada platform yang tidak mendukung (cth. widget test)
       _log.severe('Gagal menjadwalkan pengingat #$id ($hour:$minute)', e, s);

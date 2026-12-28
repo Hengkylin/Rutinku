@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/app_logger.dart';
+import '../theme/app_palette.dart';
 import '../widgets/app_snackbar.dart';
-import '../theme/app_colors.dart';
+import '../widgets/page_parts.dart';
 
 /// Halaman untuk melihat, menyalin, dan menghapus log aplikasi di perangkat.
 /// Dipakai penguji/pengguna untuk mengirim log ke pengembang saat ada masalah
@@ -23,7 +24,6 @@ class LogViewerScreen extends StatefulWidget {
 }
 
 class _LogViewerScreenState extends State<LogViewerScreen> {
-
   /// Batas baris yang dirender agar layar tetap ringan; tombol Salin tetap
   /// menyalin seluruh log.
   static const _maxDisplayedLines = 1500;
@@ -63,7 +63,9 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
           TextButton(
             key: const Key('log_clear_confirm'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red.shade600),
+            style: TextButton.styleFrom(
+              foregroundColor: AppPalette.of(dialogContext).danger,
+            ),
             child: const Text('Hapus'),
           ),
         ],
@@ -80,31 +82,25 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text(
-          'Log Aplikasi',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        backgroundColor: AppColors.navy,
-        iconTheme: const IconThemeData(color: Colors.white),
+        title: const Text('Log Aplikasi'),
         actions: [
           IconButton(
             key: const Key('log_reload_button'),
             tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+            icon: const Icon(Icons.refresh_rounded),
             onPressed: _reload,
           ),
           IconButton(
             key: const Key('log_copy_button'),
             tooltip: 'Salin semua',
-            icon: const Icon(Icons.copy_all_rounded, color: Colors.white),
+            icon: const Icon(Icons.copy_all_rounded),
             onPressed: _copyAll,
           ),
           IconButton(
             key: const Key('log_clear_button'),
             tooltip: 'Hapus log',
-            icon: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+            icon: const Icon(Icons.delete_outline_rounded),
             onPressed: _confirmClear,
           ),
         ],
@@ -112,30 +108,43 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            color: AppColors.slate200,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: const Text(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+            child: Text(
               'Saat melaporkan masalah, tekan ikon salin lalu kirim isinya ke '
               'pengembang. Log tidak berisi password atau kode OTP.',
-              style: TextStyle(fontSize: 12, color: AppColors.slate700),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+          const Divider(),
           Expanded(
             child: FutureBuilder<String>(
               future: _logs,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Center(
+                    child: CircularProgressIndicator(
+                      semanticsLabel: 'Membaca log',
+                    ),
+                  );
                 }
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Text('Gagal membaca log: ${snapshot.error}'),
+                  return StateMessage.error(
+                    message: 'Gagal membaca log: ${errorText(snapshot.error!)}',
+                    onRetry: _reload,
                   );
                 }
                 final logs = snapshot.data ?? '';
                 if (logs.trim().isEmpty) {
-                  return const Center(child: Text('Belum ada log'));
+                  return StateMessage(
+                    figure: Icon(
+                      Icons.receipt_long_outlined,
+                      size: 44,
+                      color: AppPalette.of(context).muted,
+                    ),
+                    title: 'Belum ada log',
+                    message: 'Log terisi sendiri selama aplikasi dipakai.',
+                  );
                 }
                 return _buildLogText(logs);
               },
@@ -155,16 +164,17 @@ class _LogViewerScreenState extends State<LogViewerScreen> {
     return Scrollbar(
       child: SingleChildScrollView(
         reverse: true, // mulai dari log terbaru (paling bawah)
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SelectableText(
             shown.join('\n'),
-            style: const TextStyle(
+            style: TextStyle(
+              // Lebar huruf tetap agar kolom waktu dan nama logger sejajar.
               fontFamily: 'monospace',
               fontSize: 11,
               height: 1.4,
-              color: Color(0xFF0F172A),
+              color: AppPalette.of(context).ink,
             ),
           ),
         ),

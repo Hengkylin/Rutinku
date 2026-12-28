@@ -2,15 +2,25 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
-import 'package:table_calendar/table_calendar.dart';
 
 import '../models/habit_model.dart';
 import '../notifiers/habit_notifier.dart';
 import '../notifiers/today_notifier.dart';
+import '../services/analytics_service.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_theme.dart';
+import '../utils/date_id.dart';
+import '../utils/habit_icon.dart';
+import '../utils/mood.dart';
 import '../widgets/app_snackbar.dart';
-import '../theme/app_colors.dart';
+import '../widgets/blocks/block_check_button.dart';
+import '../widgets/month_grid.dart';
+import '../widgets/page_parts.dart';
+import '../widgets/reflection_bottom_sheet.dart';
 
+/// Tab "Kalender": hasil per hari dan isi satu hari yang dipilih. Hari yang
+/// sudah lewat masih bisa dilengkapi; hari yang belum tiba hanya menampilkan
+/// jadwalnya.
 class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
@@ -19,8 +29,23 @@ class CalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
-  DateTime _focusedDay = DateTime.now();
-  DateTime _selectedDay = DateTime.now();
+  late DateTime _selected = ref.read(todayProvider);
+  late DateTime _focused = _selected;
+
+  /// Ringkasan per hari dihitung sekali untuk setiap perubahan data.
+  List<HabitModel>? _summariesFor;
+  final Map<DateTime, DaySummary> _summaries = {};
+
+  DaySummary _summaryOf(List<HabitModel> habits, DateTime today, DateTime day) {
+    if (!identical(_summariesFor, habits)) {
+      _summariesFor = habits;
+      _summaries.clear();
+    }
+    return _summaries.putIfAbsent(
+      day,
+      () => AnalyticsService(habits, now: today).daySummary(day),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,570 +54,430 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     // Jika pengguna sedang melihat "hari ini", pilihan ikut pindah ke hari
     // baru saat lewat 00:00 / aplikasi dibuka lagi (issue #4).
     ref.listen<DateTime>(todayProvider, (previous, next) {
-      if (previous != null && isSameDay(_selectedDay, previous)) {
-        setState(() {
-          _selectedDay = next;
-          _focusedDay = next;
-        });
-      }
+      if (previous == null || _selected != previous) return;
+      setState(() {
+        _selected = next;
+        _focused = next;
+      });
     });
-    final habits = habitState.value ?? [];
-    final currentSelectedDay = _selectedDay;
-
-    final completedCount =
-        habits.where((h) => h.isCompletedOn(currentSelectedDay)).length;
-    final totalCount = habits.length;
+    final habits = habitState.value ?? const <HabitModel>[];
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'Riwayat Check-in',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-          ),
-        ),
-        backgroundColor: AppColors.navy,
-        iconTheme: const IconThemeData(color: Colors.white),
-        elevation: 0,
-      ),
-      // Layout adaptif (P8): layar lebar (tablet / HP landscape) memakai dua
-      // panel — kalender di kiri, agenda di kanan; layar pendek & sempit
-      // memakai tampilan minggu.
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 600;
-          final compact = !wide && constraints.maxHeight < 560;
-          final calendarCard = Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: const BorderRadius.only(
-                bottomLeft: Radius.circular(24),
-                bottomRight: Radius.circular(24),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            padding: const EdgeInsets.only(bottom: 12),
-            child: TableCalendar<HabitModel>(
-              firstDay: DateTime.utc(2024, 1, 1),
-              lastDay: DateTime.utc(2030, 12, 31),
-              currentDay: today,
-              focusedDay: _focusedDay,
-              selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-              eventLoader: (day) {
-                return habits.where((h) => h.isCompletedOn(day)).toList();
-              },
-              onDaySelected: (selectedDay, focusedDay) {
-                setState(() {
-                  _selectedDay = selectedDay;
-                  _focusedDay = focusedDay;
-                });
-              },
-              // Layar pendek & sempit: tampilan minggu agar daftar tetap
-              // terlihat (P8: layout adaptif).
-              calendarFormat:
-                  compact ? CalendarFormat.week : CalendarFormat.month,
-              headerStyle: const HeaderStyle(
-                formatButtonVisible: false,
-                titleCentered: true,
-                titleTextStyle: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.navy,
-                ),
-                leftChevronIcon: Icon(
-                  Icons.chevron_left,
-                  color: AppColors.slate500,
-                ),
-                rightChevronIcon: Icon(
-                  Icons.chevron_right,
-                  color: AppColors.slate500,
-                ),
-              ),
-              calendarStyle: CalendarStyle(
-                outsideDaysVisible: false,
-                selectedDecoration: const BoxDecoration(
-                  color: AppColors.navy,
-                  shape: BoxShape.circle,
-                ),
-                todayDecoration: BoxDecoration(
-                  color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
-                  shape: BoxShape.circle,
-                ),
-                todayTextStyle: const TextStyle(
-                  color: Color(0xFF6D28D9),
-                  fontWeight: FontWeight.bold,
-                ),
-                markerDecoration: const BoxDecoration(
-                  color: Color(0xFF10B981),
-                  shape: BoxShape.circle,
-                ),
-                markersMaxCount: 3,
-                markerSize: 6,
-              ),
-            ),
-          );
-          final dayHeader = Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // Expanded + ellipsis: panel sempit / huruf besar tidak
-                // membuat baris ini overflow (P8).
-                Expanded(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.event_note, color: AppColors.slate600, size: 20),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          DateFormat('dd MMMM yyyy').format(currentSelectedDay),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (totalCount > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: completedCount == totalCount
-                          ? const Color(0xFFDCFCE7)
-                          : AppColors.slate200,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '$completedCount/$totalCount Selesai',
-                      style: TextStyle(
-                        color: completedCount == totalCount
-                            ? const Color(0xFF15803D)
-                            : AppColors.slate600,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-          final dayList = habitState.when(
-              loading: () =>
-                  const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(
+      body: SafeArea(
+        // Layout adaptif (P8): layar lebar (tablet / HP landscape) memakai
+        // dua panel, kalender di kiri dan isi hari di kanan; layar pendek dan
+        // sempit memakai tampilan satu minggu.
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 600;
+            final compact = !wide && constraints.maxHeight < 560;
+            const title = ScreenTitle(
+              'Kalender',
+              subtitle: 'Ketuk tanggal untuk melihat atau melengkapi harinya',
+            );
+            final calendar = Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: AppPanel(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.error_outline, color: Colors.red, size: 48),
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
-                      child: Text(
-                        'Terjadi kesalahan: ${errorText(err)}',
-                        textAlign: TextAlign.center,
-                      ),
+                    MonthGrid(
+                      focused: _focused,
+                      selected: _selected,
+                      today: today,
+                      weekOnly: compact,
+                      summaryOf: (day) => _summaryOf(habits, today, day),
+                      onSelected: (day) => setState(() => _selected = day),
+                      onFocused: (day) => setState(() => _focused = day),
                     ),
-                    const SizedBox(height: 12),
-                    ElevatedButton.icon(
-                      onPressed: () =>
-                          ref.read(habitNotifierProvider.notifier).retryFetch(),
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Coba Lagi'),
-                    ),
+                    const SizedBox(height: 8),
+                    const _Legend(),
                   ],
                 ),
               ),
-              data: (habits) {
-                if (habits.isEmpty) {
-                  return Center(
+            );
+            final day = _buildDay(habitState, today);
+
+            if (wide) {
+              return Row(
+                key: const Key('calendar_two_pane'),
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: (constraints.maxWidth * 0.5).clamp(300.0, 460.0),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 32),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: const BoxDecoration(
-                              color: AppColors.slate200,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.event_busy_rounded,
-                              size: 40,
-                              color: AppColors.slate500,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Belum ada kebiasaan yang dibuat.',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.navy,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Tambahkan kebiasaan di tab Beranda agar riwayat check-in muncul di sini.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                        ],
-                      ),
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Column(children: [title, calendar]),
                     ),
-                  );
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: habits.length,
-                  itemBuilder: (context, index) {
-                    final habit = habits[index];
-                    final isCompleted = habit.isCompletedOn(currentSelectedDay);
-                    final dayRecord = habit.getRecordOn(currentSelectedDay);
-                    final momentImagePath = dayRecord?.momentImagePath;
-                    final hasMoment = momentImagePath != null && momentImagePath.isNotEmpty;
-
-                    return Card(
-                      elevation: 0,
-                      color: Colors.white,
-                      margin: const EdgeInsets.only(bottom: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(
-                          color: isCompleted
-                              ? AppColors.lime
-                              : Colors.grey.shade200,
-                          width: 1.5,
-                        ),
-                      ),
-                      child: ListTile(
-                        onTap: () {
-                          _toggle(habit, currentSelectedDay);
-                        },
-                        leading: GestureDetector(
-                          onTap: () {
-                            _toggle(habit, currentSelectedDay);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: isCompleted
-                                  ? AppColors.lime
-                                  : AppColors.slate100,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              isCompleted
-                                  ? Icons.check
-                                  : Icons.circle_outlined,
-                              color: isCompleted
-                                  ? const Color(0xFF15803D)
-                                  : AppColors.slate400,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          habit.title,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: isCompleted
-                                ? Colors.grey.shade400
-                                : AppColors.navy,
-                            decoration: isCompleted
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                        subtitle: habit.category != null &&
-                                habit.category!.isNotEmpty
-                            ? Text(
-                                habit.category!,
-                                style: TextStyle(
-                                  color: Colors.grey.shade500,
-                                  fontSize: 12,
-                                ),
-                              )
-                            : null,
-                        trailing: (hasMoment ||
-                                (habit.reminderTime != null &&
-                                    habit.reminderTime!.isNotEmpty))
-                            ? Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (hasMoment) ...[
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(10),
-                                      onTap: () => _showMomentPhotoDialog(
-                                        context,
-                                        habit,
-                                        momentImagePath,
-                                        currentSelectedDay,
-                                      ),
-                                      child: Tooltip(
-                                        message: 'Lihat Momen',
-                                        child: Container(
-                                          width: 36,
-                                          height: 36,
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(10),
-                                            border: Border.all(
-                                              color: const Color(0xFF10B981),
-                                              width: 1.5,
-                                            ),
-                                          ),
-                                          child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(8.5),
-                                            child: Image.file(
-                                              File(momentImagePath),
-                                              width: 36,
-                                              height: 36,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (context, error,
-                                                      stackTrace) =>
-                                                  Container(
-                                                color: const Color(0xFFECFDF5),
-                                                child: const Icon(
-                                                  Icons.photo_library,
-                                                  size: 20,
-                                                  color: Color(0xFF10B981),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
-                                  if (habit.reminderTime != null &&
-                                      habit.reminderTime!.isNotEmpty) ...[
-                                    Icon(
-                                      Icons.schedule,
-                                      size: 14,
-                                      color: Colors.grey.shade400,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      habit.reminderTime!,
-                                      style: TextStyle(
-                                        color: Colors.grey.shade500,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              )
-                            : null,
-                      ),
-                    );
-                  },
-                );
-              },
-            );
-
-          if (wide) {
-            return Row(
-              key: const Key('calendar_two_pane'),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  width: (constraints.maxWidth * 0.5).clamp(300.0, 460.0),
-                  child: SingleChildScrollView(child: calendarCard),
-                ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 16),
-                      dayHeader,
-                      const SizedBox(height: 12),
-                      Expanded(child: dayList),
-                    ],
                   ),
-                ),
-              ],
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(top: 20, bottom: 24),
+                      child: day,
+                    ),
+                  ),
+                ],
+              );
+            }
+            return SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [title, calendar, const SizedBox(height: 22), day],
+              ),
             );
-          }
-          return Column(
-            children: [
-              calendarCard,
-              const SizedBox(height: 16),
-              dayHeader,
-              const SizedBox(height: 12),
-              Expanded(child: dayList),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
 
+  Widget _buildDay(AsyncValue<List<HabitModel>> habitState, DateTime today) {
+    return habitState.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.all(32),
+        child: Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Memuat riwayat'),
+        ),
+      ),
+      error: (error, _) => StateMessage.error(
+        message: errorText(error),
+        onRetry: () => ref.read(habitNotifierProvider.notifier).retryFetch(),
+      ),
+      data: (habits) {
+        if (habits.isEmpty) {
+          return Builder(
+            builder: (context) => StateMessage(
+              figure: Icon(
+                Icons.event_busy_rounded,
+                size: 44,
+                color: AppPalette.of(context).muted,
+              ),
+              title: 'Belum ada kebiasaan yang dibuat.',
+              message: 'Tambahkan kebiasaan di tab Tugas agar riwayat '
+                  'check-in muncul di sini.',
+            ),
+          );
+        }
+        final isFuture = _selected.isAfter(today);
+        final summary = _summaryOf(habits, today, _selected);
+        // Yang dijadwalkan hari itu, ditambah yang tetap dikerjakan di luar
+        // jadwalnya.
+        final entries = habits
+            .where((h) =>
+                h.isScheduledOn(_selected) || h.getRecordOn(_selected) != null)
+            .toList();
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: SectionTitle(
+                  _selected == today ? 'Hari ini' : DateId.fullDate(_selected),
+                  detail: isFuture
+                      ? 'Belum tiba. Check-in dibuka pada harinya.'
+                      : summary.isEmpty
+                          ? 'Belum ada yang dicatat pada tanggal ini.'
+                          : '${summary.done} dari ${summary.scheduled} selesai',
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (entries.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    'Tidak ada rutinitas yang dijadwalkan pada hari ini.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                )
+              else
+                AppPanel(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (final habit in entries) ...[
+                        if (habit != entries.first)
+                          const Divider(indent: 52, endIndent: 16),
+                        _DayEntry(
+                          habit: habit,
+                          date: _selected,
+                          isFuture: isFuture,
+                          onCheck: () => _check(habit, _selected),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   /// Check-in dari kalender; kegagalan ditampilkan, tidak diam (P8).
-  Future<void> _toggle(HabitModel habit, DateTime day) async {
+  /// Rutinitas bertarget angka bertambah satu, sama seperti di Dashboard.
+  Future<void> _check(HabitModel habit, DateTime day) async {
+    final notifier = ref.read(habitNotifierProvider.notifier);
     try {
-      await ref.read(habitNotifierProvider.notifier).toggleCheckIn(habit.id, day);
+      if (habit.targetValue <= 1) {
+        await notifier.toggleCheckIn(habit.id, day);
+      } else if (habit.isCompletedOn(day)) {
+        await notifier.decrementHabitProgress(habit.id, day);
+      } else {
+        await notifier.incrementHabitProgress(habit.id, day);
+      }
     } catch (e) {
       if (!mounted) return;
       showAppSnackBar(context, errorText(e), isError: true);
     }
   }
+}
 
-  void _showMomentPhotoDialog(
-    BuildContext context,
-    HabitModel habit,
-    String imagePath,
-    DateTime date,
-  ) {
-    showDialog(
+/// Arti warna dan batang pada kalender.
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final style = Theme.of(context).textTheme.bodySmall;
+    Widget item(Widget mark, String label) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ExcludeSemantics(child: mark),
+            const SizedBox(width: 7),
+            Flexible(child: Text(label, style: style)),
+          ],
+        );
+    return Wrap(
+      spacing: 18,
+      runSpacing: 4,
+      children: [
+        item(
+          Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              color: p.lime,
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Icon(Icons.check_rounded, size: 12, color: p.onLime),
+          ),
+          'Semua selesai',
+        ),
+        item(
+          const SizedBox(width: 22, child: ShareBar(fraction: 0.5, height: 4)),
+          'Sebagian selesai',
+        ),
+      ],
+    );
+  }
+}
+
+/// Satu rutinitas pada hari yang dipilih. Ketuk barisnya untuk menulis
+/// refleksi, ketuk tombol balok untuk check-in.
+class _DayEntry extends StatelessWidget {
+  const _DayEntry({
+    required this.habit,
+    required this.date,
+    required this.isFuture,
+    required this.onCheck,
+  });
+
+  final HabitModel habit;
+  final DateTime date;
+  final bool isFuture;
+  final VoidCallback onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final record = habit.getRecordOn(date);
+    final done = habit.isCompletedOn(date);
+    final progressive = habit.targetValue > 1;
+    final mood = Mood.fromValue(record?.mood);
+    final note = record?.note?.trim() ?? '';
+    final photo = record?.momentImagePath ?? '';
+    final unit = habit.unit == null ? '' : ' ${habit.unit}';
+
+    final status = [
+      if (!done && record?.status == 'skipped') 'Dilewati',
+      if (!done && record?.status == 'rest') 'Diliburkan',
+      if (progressive)
+        '${record?.currentValue ?? 0} / ${habit.targetValue}$unit'
+      else if (isFuture && (habit.reminderTime?.isNotEmpty ?? false))
+        'Pengingat ${habit.reminderTime}',
+    ].join(', ');
+
+    return InkWell(
+      key: Key('calendar_entry_${habit.id}'),
+      onTap: isFuture
+          ? null
+          : () => ReflectionBottomSheet.show(context, habit, date),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 10, 6),
+        child: Row(
+          children: [
+            Icon(habitIconFor(habit.title, habit.category), size: 22),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      habit.title,
+                      style: text.titleSmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (status.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(status, style: text.bodySmall),
+                    ],
+                    if (note.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        note,
+                        style: text.bodyMedium,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (mood != null) ...[
+              const SizedBox(width: 8),
+              Icon(
+                mood.icon,
+                size: 22,
+                semanticLabel: 'Suasana hati: ${mood.label}',
+              ),
+            ],
+            if (photo.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              Tooltip(
+                message: 'Lihat Momen',
+                child: InkWell(
+                  onTap: () => _showPhoto(context, photo),
+                  borderRadius: BorderRadius.circular(AppRadius.control),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Image.file(
+                        File(photo),
+                        width: 40,
+                        height: 40,
+                        cacheWidth: 120,
+                        fit: BoxFit.cover,
+                        excludeFromSemantics: true,
+                        errorBuilder: (_, _, _) => Container(
+                          width: 40,
+                          height: 40,
+                          color: p.sunken,
+                          child: const Icon(
+                            Icons.broken_image_outlined,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(width: 4),
+            if (!isFuture)
+              BlockCheckButton(
+                tapKey: Key('calendar_check_${habit.id}'),
+                done: done,
+                icon: progressive ? Icons.add : Icons.check,
+                label: done
+                    ? progressive
+                        ? 'Kurangi progres "${habit.title}"'
+                        : 'Batalkan selesai "${habit.title}"'
+                    : progressive
+                        ? 'Tambah progres "${habit.title}"'
+                        : 'Tandai "${habit.title}" selesai',
+                onPressed: onCheck,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showPhoto(BuildContext context, String path) {
+    final p = AppPalette.of(context);
+    showDialog<void>(
       context: context,
       builder: (dialogContext) {
+        final text = Theme.of(dialogContext).textTheme;
         return Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
           clipBehavior: Clip.antiAlias,
-          backgroundColor: Colors.white,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 14,
-                ),
-                color: AppColors.navy,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 8, 10),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.photo_library,
-                      color: AppColors.lime,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             habit.title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: text.titleMedium,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Text(
-                            DateFormat('dd MMMM yyyy').format(date),
-                            style: TextStyle(
-                              color: Colors.grey.shade400,
-                              fontSize: 12,
-                            ),
-                          ),
+                          Text(DateId.fullDate(date), style: text.bodySmall),
                         ],
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(
-                        Icons.close,
-                        color: Colors.white70,
-                        size: 20,
-                      ),
+                      tooltip: 'Tutup foto',
+                      icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(dialogContext),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
                     ),
                   ],
                 ),
               ),
-              // Foto Penuh
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(context).size.height * 0.55,
-                    ),
-                    child: Image.file(
-                      File(imagePath),
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => Container(
-                        height: 200,
-                        color: Colors.grey.shade100,
-                        alignment: Alignment.center,
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.broken_image_outlined,
-                              color: Colors.grey.shade400,
-                              size: 48,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Foto tidak dapat dimuat',
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.65,
                 ),
-              ),
-              // Tombol Tutup
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => Navigator.pop(dialogContext),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.navy,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    icon: const Icon(Icons.check, size: 18),
-                    label: const Text(
-                      'Tutup',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                child: Image.file(
+                  File(path),
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Foto momen ${habit.title}',
+                  errorBuilder: (_, _, _) => Container(
+                    height: 180,
+                    width: double.infinity,
+                    color: p.sunken,
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.broken_image_outlined, size: 36),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Foto tidak ditemukan di HP ini. Mungkin sudah '
+                          'dihapus atau diambil dari HP lain.',
+                          textAlign: TextAlign.center,
+                          style: text.bodySmall,
+                        ),
+                      ],
                     ),
                   ),
                 ),

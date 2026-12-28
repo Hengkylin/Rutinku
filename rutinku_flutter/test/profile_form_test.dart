@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rutinku_flutter/theme/app_palette.dart';
 import 'package:rutinku_flutter/notifiers/profile_notifier.dart';
 import 'package:rutinku_flutter/repositories/profile_repository.dart';
 import 'package:rutinku_flutter/services/auth_service.dart';
@@ -154,7 +155,7 @@ void main() {
       findsOneWidget,
     );
     final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-    expect(snackBar.backgroundColor, Colors.red.shade600);
+    expect(snackBar.backgroundColor, AppPalette.light.dangerFill);
   });
 
   group('ProfileRepository.saveErrorMessage', () {

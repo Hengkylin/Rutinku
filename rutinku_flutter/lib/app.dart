@@ -1,16 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'notifiers/theme_mode_notifier.dart';
 import 'routes/app_routes.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_screen.dart';
 import 'services/app_logger.dart';
 import 'services/auth_service.dart';
+import 'theme/app_theme.dart';
 import 'widgets/app_snackbar.dart';
 
-class App extends StatefulWidget {
+/// Akar aplikasi. Harus berada di dalam `ProviderScope` karena tema aktif
+/// dibaca dari [themeModeProvider].
+class App extends ConsumerStatefulWidget {
   const App({super.key, this.home, this.authService});
 
   /// Override opsional (mis. untuk pengujian). Jika null, home ditentukan
@@ -21,15 +27,20 @@ class App extends StatefulWidget {
   final AuthService? authService;
 
   @override
-  State<App> createState() => _AppState();
+  ConsumerState<App> createState() => _AppState();
 }
 
-class _AppState extends State<App> {
+class _AppState extends ConsumerState<App> {
   /// Dipakai untuk menampilkan pesan dari luar widget tree (listener auth).
   final _navigatorKey = GlobalKey<NavigatorState>();
 
   late final AuthService _auth = widget.authService ?? AuthService();
   StreamSubscription<AuthState>? _authSubscription;
+
+  /// Halaman awal ditentukan sekali saat aplikasi dibuka. Mengganti tema
+  /// menggambar ulang MaterialApp dan tidak boleh memindahkan pengguna.
+  late final Widget _home = widget.home ??
+      (_currentUser == null ? const LoginScreen() : const MainScreen());
 
   User? get _currentUser {
     try {
@@ -89,14 +100,16 @@ class _AppState extends State<App> {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigatorKey,
-      title: 'Rutinku',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
-      ),
-      // Jika currentUser == null -> LoginScreen, selain itu -> MainScreen
-      home: widget.home ??
-          (_currentUser == null ? const LoginScreen() : const MainScreen()),
+      title: 'RutinKu',
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ref.watch(themeModeProvider),
+      // Teks bawaan Material (pemilih jam, tooltip, menu salin) berbahasa
+      // Indonesia, sama dengan teks aplikasi.
+      locale: const Locale('id'),
+      supportedLocales: const [Locale('id')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: _home,
       routes: AppRoutes.routes,
     );
   }

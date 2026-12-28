@@ -7,56 +7,32 @@ import '../notifiers/auto_sync_notifier.dart';
 import '../notifiers/habit_notifier.dart';
 import '../notifiers/profile_notifier.dart';
 import '../notifiers/today_notifier.dart';
+import '../services/analytics_service.dart';
+import '../theme/app_palette.dart';
+import '../theme/app_theme.dart';
+import '../utils/camera_helper.dart';
+import '../utils/date_id.dart';
 import '../widgets/add_habit_bottom_sheet.dart';
 import '../widgets/app_snackbar.dart';
-import '../widgets/edit_habit_bottom_sheet.dart';
+import '../widgets/blocks/block_calendar.dart';
+import '../widgets/blocks/block_figure.dart';
+import '../widgets/habit_actions.dart';
 import '../widgets/habit_card.dart';
-import '../widgets/reflection_bottom_sheet.dart';
-import '../utils/camera_helper.dart';
-import 'template_screen.dart';
+import '../widgets/page_parts.dart';
 import 'reminder_screen.dart';
 import 'sync_screen.dart';
-import '../theme/app_colors.dart';
+import 'template_screen.dart';
 
-/// Gaya status bar Dashboard: latar transparan (terlihat latar terang
-/// aplikasi) dengan ikon gelap supaya jam, baterai dan sinyal tetap terbaca.
-const dashboardStatusBarStyle = SystemUiOverlayStyle(
-  statusBarColor: Colors.transparent,
-  statusBarIconBrightness: Brightness.dark, // Android
-  statusBarBrightness: Brightness.light, // iOS
-);
+/// Gaya status bar Dashboard: latar transparan dengan ikon yang terbaca di
+/// tema aktif (gelap di latar terang, terang di latar gelap).
+SystemUiOverlayStyle dashboardStatusBarStyle(Brightness brightness) =>
+    AppTheme.statusBarStyle(brightness);
 
+/// Tab "Tugas". Urutannya mengikuti pertanyaan pengguna setiap membuka
+/// aplikasi: berapa yang sudah selesai hari ini, bagaimana 28 hari terakhir,
+/// lalu daftar yang masih harus dikerjakan.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
-
-  String _getFormattedDate(DateTime now) {
-    const days = [
-      'SENIN',
-      'SELASA',
-      'RABU',
-      'KAMIS',
-      'JUMAT',
-      'SABTU',
-      'MINGGU',
-    ];
-    const months = [
-      'JANUARI',
-      'FEBRUARI',
-      'MARET',
-      'APRIL',
-      'MEI',
-      'JUNI',
-      'JULI',
-      'AGUSTUS',
-      'SEPTEMBER',
-      'OKTOBER',
-      'NOVEMBER',
-      'DESEMBER',
-    ];
-    final dayName = days[now.weekday - 1];
-    final monthName = months[now.month - 1];
-    return '$dayName, ${now.day} $monthName';
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -64,557 +40,98 @@ class DashboardScreen extends ConsumerWidget {
     // Tanggal aktif; berganti otomatis saat lewat 00:00 / aplikasi dibuka lagi.
     final today = ref.watch(todayProvider);
 
-    // 1. Hitung metrik dari data habits (jika data tersedia)
-    final habits = habitState.value ?? [];
-    // Hanya rutinitas yang dijadwalkan hari ini yang dihitung sebagai target;
-    // rutinitas yang libur hari ini tetap tampil, di bawah daftar.
-    final scheduledToday =
-        habits.where((h) => h.isScheduledOn(today)).toList();
-    final orderedHabits = [
-      ...scheduledToday,
+    final habits = habitState.value ?? const <HabitModel>[];
+    // Yang tidak dijadwalkan hari ini tetap tampil, di bawah daftar.
+    final ordered = [
+      ...habits.where((h) => h.isScheduledOn(today)),
       ...habits.where((h) => !h.isScheduledOn(today)),
     ];
-    final totalTargets = scheduledToday.length;
-    final completedTargets = scheduledToday
-        .where((h) => h.isCompletedOn(today))
-        .length;
-    final progressValue = totalTargets > 0
-        ? completedTargets / totalTargets
-        : 0.0;
+    // Hitungan yang sama dengan balok hari ini: rutinitas yang diliburkan
+    // atau tidak dijadwalkan bukan target.
+    final summary = AnalyticsService(habits, now: today).daySummary(today);
 
-    // Sapaan dihitung ulang setiap Dashboard digambar ulang (mis. setelah
-    // check-in) dan saat hari berganti; nama dari profil akun yang login.
-    // Bagian-bagian layar; disusun ulang sesuai ukuran layar di bawah.
-    final header = Container(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-              decoration: const BoxDecoration(
-                color: AppColors.navy,
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(30),
-                  bottomRight: Radius.circular(30),
-                ),
-              ),
-              child: Column(
-                children: [
-                  // Top Bar
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Expanded: sapaan panjang / huruf besar / panel
-                      // sempit turun baris, bukan overflow (P8).
-                      Expanded(
-                        child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${greetingFor(ref.read(clockProvider)())},',
-                            key: const Key('dashboard_greeting'),
-                            style: TextStyle(
-                              color: Colors.grey.shade400,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            greetingHeadline(
-                              ref.watch(greetingNameProvider).value,
-                            ),
-                            key: const Key('dashboard_greeting_name'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-                      ),
-                      const SizedBox(width: 12),
-                      Row(
-                        children: [
-                          Tooltip(
-                            message: 'Cloud Sync',
-                            child: InkWell(
-                            key: const Key('dashboard_sync_button'),
-                            borderRadius: BorderRadius.circular(24),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const SyncScreen(),
-                                ),
-                              );
-                            },
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.1),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Stack(
-                                alignment: Alignment.center,
-                                children: [
-                                  const Icon(
-                                    Icons.cloud_sync_outlined,
-                                    color: Colors.white,
-                                    size: 22,
-                                  ),
-                                  // Titik status sinkron otomatis.
-                                  Positioned(
-                                    top: 10,
-                                    right: 10,
-                                    child: _AutoSyncDot(
-                                      status: ref.watch(autoSyncProvider).status,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          ),
-                          const SizedBox(width: 8),
-                          // Lonceng -> halaman Pengingat (sebelumnya hanya
-                          // hiasan tanpa aksi).
-                          Tooltip(
-                            message: 'Pengingat',
-                            child: InkWell(
-                              key: const Key('dashboard_reminder_button'),
-                              borderRadius: BorderRadius.circular(24),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const ReminderScreen(),
-                                  ),
-                                );
-                              },
-                              child: Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.1),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.notifications_outlined,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Kartu Progres
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2A364A),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      children: [
-                        // Sisi Kiri Kartu Progres
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'PROGRES HARI INI',
-                                style: TextStyle(
-                                  color: AppColors.lime,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 0.8,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                '$completedTargets dari $totalTargets',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                progressValue == 1.0 && totalTargets > 0
-                                    ? 'Semua target selesai! Luar biasa! 🎉'
-                                    : 'Tetap konsisten untuk mencapai targetmu!',
-                                style: TextStyle(
-                                  color: Colors.grey.shade400,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-
-                        // Sisi Kanan Kartu: Grafik Lingkaran
-                        SizedBox(
-                          width: 70,
-                          height: 70,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              SizedBox(
-                                width: 70,
-                                height: 70,
-                                child: CircularProgressIndicator(
-                                  value: progressValue,
-                                  strokeWidth: 6,
-                                  backgroundColor: Colors.white12,
-                                  color: AppColors.lime,
-                                ),
-                              ),
-                              Text(
-                                '${(progressValue * 100).toInt()}%',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-
-    final titleRow = Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _getFormattedDate(today),
-                    style: const TextStyle(
-                      color: AppColors.slate400,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Flexible: huruf sistem besar -> turun baris (P8).
-                      const Flexible(
-                        child: Text(
-                          'Kebiasaan hari ini',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.navy,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.slate200,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '$totalTargets target',
-                          style: const TextStyle(
-                            color: AppColors.slate600,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            );
-
-    Widget habitList({bool shrinkWrap = false}) {
-      return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: habitState.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
-                  error: (error, stack) => Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          Icons.error_outline,
-                          color: Colors.red,
-                          size: 48,
-                        ),
-                        const SizedBox(height: 16),
-                        Text(errorText(error), textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          onPressed: () => ref
-                              .read(habitNotifierProvider.notifier)
-                              .retryFetch(),
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Coba Lagi'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  data: (habits) {
-                    if (habits.isEmpty) {
-                      return Center(
-                        child: SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(24),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.slate200,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.checklist_rounded,
-                                  size: 56,
-                                  color: AppColors.slate500,
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              const Text(
-                                'Belum ada rutinitas.\nYuk, buat kebiasaan pertamamu!',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.navy,
-                                  height: 1.4,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Tekan tombol + di pojok kanan bawah untuk memulai.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-                    return ListView.builder(
-                      key: const Key('dashboard_habit_list'),
-                      shrinkWrap: shrinkWrap,
-                      physics: shrinkWrap
-                          ? const NeverScrollableScrollPhysics()
-                          : null,
-                      // Ruang bawah agar kartu terakhir tidak tertutup FAB.
-                      padding: const EdgeInsets.only(bottom: 88),
-                      itemCount: orderedHabits.length,
-                      itemBuilder: (context, index) {
-                        final habit = orderedHabits[index];
-                        String? parentName;
-                        if (habit.parentHabitId != null) {
-                          final parentHabit = habits
-                              .where((h) => h.id == habit.parentHabitId)
-                              .firstOrNull;
-                          parentName = parentHabit?.title;
-                        }
-
-                        return Dismissible(
-                          key: Key(habit.id),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.red.shade400,
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.only(right: 20),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Icon(
-                                  Icons.delete_outline,
-                                  color: Colors.white,
-                                  size: 24,
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'Hapus',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          onDismissed: (direction) {
-                            _deleteHabit(context, ref, habit);
-                          },
-                          child: HabitCard(
-                            habit: habit,
-                            parentName: parentName,
-                            onToggle: () =>
-                                _toggleCheckIn(context, ref, habit, today),
-                            onCaptureMoment: () {
-                              _captureMoment(context, ref, habit);
-                            },
-                            onLongPress: () {
-                              showModalBottomSheet(
-                                context: context,
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(20),
-                                  ),
-                                ),
-                                builder: (bottomSheetContext) {
-                                  return SafeArea(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        ListTile(
-                                          leading: const Icon(
-                                            Icons.mood,
-                                            color: Color(0xFF9333EA),
-                                          ),
-                                          title: const Text(
-                                            'Catat Refleksi / Status',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          subtitle: const Text(
-                                            'Catat mood atau liburkan rutinitas hari ini',
-                                            style: TextStyle(fontSize: 12),
-                                          ),
-                                          onTap: () {
-                                            Navigator.pop(bottomSheetContext);
-                                            showModalBottomSheet(
-                                              context: context,
-                                              isScrollControlled: true,
-                                              backgroundColor:
-                                                  Colors.transparent,
-                                              builder: (context) =>
-                                                  ReflectionBottomSheet(
-                                                    habit: habit,
-                                                    date: today,
-                                                  ),
-                                            );
-                                          },
-                                        ),
-                                        const Divider(height: 1),
-                                        ListTile(
-                                          leading: const Icon(
-                                            Icons.edit,
-                                            color: Colors.blue,
-                                          ),
-                                          title: const Text('Edit Kebiasaan'),
-                                          onTap: () {
-                                            Navigator.pop(bottomSheetContext);
-                                            EditHabitBottomSheet.show(context, habit);
-                                          },
-                                        ),
-                                        ListTile(
-                                          leading: const Icon(
-                                            Icons.delete,
-                                            color: Colors.red,
-                                          ),
-                                          title: const Text('Hapus Kebiasaan'),
-                                          onTap: () {
-                                            Navigator.pop(bottomSheetContext);
-                                            _deleteHabit(context, ref, habit);
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-              );
-    }
+    const topBar = _TopBar();
+    Widget hero(double sceneHeight) => habits.isEmpty
+        ? const SizedBox.shrink()
+        : _ProgressHero(
+            habits: habits,
+            today: today,
+            done: summary.done,
+            total: summary.scheduled,
+            sceneHeight: sceneHeight,
+          );
+    final titleRow = _ListTitle(today: today, target: summary.scheduled);
+    final list = _HabitSliver(state: habitState, ordered: ordered);
 
     // Halaman ini tidak punya AppBar, jadi gaya status bar harus diatur
-    // sendiri. Tanpa ini ikon status bar tetap putih (warisan AppBar navy
-    // di Kalender/Analitik/Milikku) dan hilang di latar terang.
+    // sendiri agar ikonnya terbaca di kedua tema.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: dashboardStatusBarStyle,
+      value: dashboardStatusBarStyle(Theme.of(context).brightness),
       child: Scaffold(
-        backgroundColor: AppColors.background,
         body: SafeArea(
           // Layout adaptif (P8):
-          // - lebar >= 600 dan pendek (HP landscape) atau lebar >= 840
-          //   (tablet): dua panel, ringkasan di kiri, daftar di kanan;
-          // - pendek tapi sempit (split screen): seluruh layar ikut menggulir;
-          // - selain itu (HP portrait): kolom biasa, lebar maks 720.
+          // - lebar >= 720, atau >= 600 tetapi pendek (HP landscape): dua
+          //   panel, ringkasan di kiri dan daftar di kanan;
+          // - selain itu: satu kolom yang menggulir bersama, lebar maks 720.
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
               final height = constraints.maxHeight;
               // Batas tinggi ikut ukuran huruf sistem: huruf besar membuat
-              // header lebih tinggi, jadi layar lebih cepat dianggap "pendek".
-              final shortHeight = MediaQuery.textScalerOf(context).scale(560);
-              final isShort = height < shortHeight;
-              if (width >= 600 && (isShort || width >= 840)) {
+              // ringkasan lebih tinggi, jadi layar lebih cepat dianggap pendek.
+              final isShort =
+                  height < MediaQuery.textScalerOf(context).scale(560);
+
+              if (width >= 720 || (width >= 600 && isShort)) {
+                final paneWidth = width >= 1000 ? 440.0 : width * 0.44;
                 return Row(
                   key: const Key('dashboard_two_pane'),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
-                      width: width >= 840 ? 380 : 320,
-                      child: SingleChildScrollView(child: header),
+                      width: paneWidth,
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            topBar,
+                            // Di HP landscape balok mengecil agar seluruh
+                            // ringkasan terlihat tanpa menggulir.
+                            hero(
+                              (height - 210).clamp(170.0, paneWidth * 0.68),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [titleRow, Expanded(child: habitList())],
+                      child: CustomScrollView(
+                        slivers: [SliverToBoxAdapter(child: titleRow), list],
                       ),
                     ),
                   ],
                 );
               }
-              if (isShort) {
-                return SingleChildScrollView(
-                  key: const Key('dashboard_compact_scroll'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [header, titleRow, habitList(shrinkWrap: true)],
-                  ),
-                );
-              }
               return Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [header, titleRow, Expanded(child: habitList())],
+                  child: CustomScrollView(
+                    key: Key(
+                      isShort ? 'dashboard_compact_scroll' : 'dashboard_scroll',
+                    ),
+                    slivers: [
+                      const SliverToBoxAdapter(child: topBar),
+                      SliverToBoxAdapter(
+                        child: hero(
+                          // Paling banyak seperempat layar, supaya rutinitas
+                          // yang harus dikerjakan tidak terdorong ke bawah.
+                          isShort ? 180 : (height * 0.24).clamp(180.0, 300.0),
+                        ),
+                      ),
+                      SliverToBoxAdapter(child: titleRow),
+                      list,
+                    ],
                   ),
                 ),
               );
@@ -624,58 +141,338 @@ class DashboardScreen extends ConsumerWidget {
         floatingActionButton: FloatingActionButton(
           key: const Key('dashboard_add_button'),
           tooltip: 'Tambah rutinitas',
-          backgroundColor: AppColors.lime,
-          foregroundColor: Colors.black87,
-          onPressed: () async {
-            final result = await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => const TemplateScreen()),
-            );
-
-            if (!context.mounted) return;
-
-            if (result is Map) {
-              AddHabitBottomSheet.show(
-                context,
-                initialTitle: result['title'] as String?,
-                initialCategory: result['category'] as String?,
-              );
-            } else if (result == 'custom') {
-              AddHabitBottomSheet.show(context);
-            }
-          },
-          child: const Icon(Icons.add),
+          onPressed: () => _addHabit(context),
+          child: const Icon(Icons.add, size: 28),
         ),
       ),
     );
   }
 
-  void _deleteHabit(
-    BuildContext context,
-    WidgetRef ref,
-    HabitModel habit,
-  ) async {
-    try {
-      await ref.read(habitNotifierProvider.notifier).deleteHabit(habit.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${habit.title} berhasil dihapus'),
-            duration: const Duration(seconds: 3),
-            action: SnackBarAction(
-              label: 'Batal',
-              onPressed: () {
-                ref.read(habitNotifierProvider.notifier).restoreHabit(habit);
-              },
+  Future<void> _addHabit(BuildContext context) async {
+    final result = await Navigator.push<Object?>(
+      context,
+      MaterialPageRoute(builder: (context) => const TemplateScreen()),
+    );
+    if (!context.mounted) return;
+
+    if (result is Map) {
+      AddHabitBottomSheet.show(
+        context,
+        initialTitle: result['title'] as String?,
+        initialCategory: result['category'] as String?,
+      );
+    } else if (result == 'custom') {
+      AddHabitBottomSheet.show(context);
+    }
+  }
+}
+
+/// Sapaan, tombol Cloud Sync, dan tombol Pengingat.
+class _TopBar extends ConsumerWidget {
+  const _TopBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    void open(Widget screen) => Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => screen),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 8, 4),
+      child: Row(
+        children: [
+          // Expanded: sapaan panjang / huruf besar / panel sempit turun
+          // baris, bukan overflow (P8).
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${greetingFor(ref.read(clockProvider)())},',
+                  key: const Key('dashboard_greeting'),
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  greetingHeadline(ref.watch(greetingNameProvider).value),
+                  key: const Key('dashboard_greeting_name'),
+                  style: text.titleLarge,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Stack(
+            children: [
+              IconButton(
+                key: const Key('dashboard_sync_button'),
+                tooltip: 'Cloud Sync',
+                icon: const Icon(Icons.cloud_sync_outlined, size: 24),
+                onPressed: () => open(const SyncScreen()),
+              ),
+              Positioned(
+                top: 9,
+                right: 8,
+                child: IgnorePointer(
+                  child: _AutoSyncDot(status: ref.watch(autoSyncProvider).status),
+                ),
+              ),
+            ],
+          ),
+          IconButton(
+            key: const Key('dashboard_reminder_button'),
+            tooltip: 'Pengingat',
+            icon: const Icon(Icons.notifications_outlined, size: 24),
+            onPressed: () => open(const ReminderScreen()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ringkasan hari ini dan kalender balok 28 hari terakhir.
+class _ProgressHero extends StatefulWidget {
+  const _ProgressHero({
+    required this.habits,
+    required this.today,
+    required this.done,
+    required this.total,
+    required this.sceneHeight,
+  });
+
+  final List<HabitModel> habits;
+  final DateTime today;
+  final int done;
+  final int total;
+  final double sceneHeight;
+
+  @override
+  State<_ProgressHero> createState() => _ProgressHeroState();
+}
+
+class _ProgressHeroState extends State<_ProgressHero> {
+  /// `null` = ikuti hari ini, juga setelah lewat tengah malam.
+  DateTime? _picked;
+
+  late List<DaySummary> _days = _summaries();
+
+  List<DaySummary> _summaries() =>
+      AnalyticsService(widget.habits, now: widget.today)
+          .recentDays(BlockCalendar.dayCount);
+
+  @override
+  void didUpdateWidget(_ProgressHero oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.today != widget.today) _picked = null;
+    if (oldWidget.habits != widget.habits || oldWidget.today != widget.today) {
+      _days = _summaries();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final selected = _picked ?? widget.today;
+    final day = _days.firstWhere(
+      (d) => d.date == selected,
+      orElse: () => _days.last,
+    );
+    final allDone = widget.total > 0 && widget.done == widget.total;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Wrap: keterangan turun ke bawah angka saat huruf sistem besar.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 10,
+            children: [
+              Text(
+                widget.total == 0
+                    ? 'Tidak ada jadwal'
+                    : '${widget.done} dari ${widget.total}',
+                key: const Key('dashboard_progress'),
+                style: widget.total == 0
+                    ? text.headlineMedium
+                    : text.displayMedium,
+              ),
+              Padding(
+                padding: EdgeInsets.only(bottom: widget.total == 0 ? 2 : 6),
+                child: Text(
+                  widget.total == 0
+                      ? 'hari ini'
+                      : allDone
+                          ? 'semua selesai hari ini'
+                          : 'selesai hari ini',
+                  style: text.titleMedium,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: widget.sceneHeight,
+            child: BlockCalendar(
+              days: _days,
+              selected: day.date,
+              onSelected: (date) => setState(
+                () => _picked = date == widget.today ? null : date,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          ExcludeSemantics(
+            child: Text(
+              BlockCalendar.describe(day, widget.today),
+              key: const Key('dashboard_day_detail'),
+              style: text.titleSmall,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Tinggi balok: porsi selesai. Geser untuk memutar.',
+            style: text.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ListTitle extends StatelessWidget {
+  const _ListTitle({required this.today, required this.target});
+
+  final DateTime today;
+  final int target;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Expanded: huruf sistem besar -> turun baris (P8).
+          Expanded(
+            child: SectionTitle(
+              'Kebiasaan hari ini',
+              detail: DateId.dayMonth(today),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text('$target target', style: text.labelMedium),
+        ],
+      ),
+    );
+  }
+}
+
+/// Daftar rutinitas beserta keadaan memuat, gagal, dan kosong.
+class _HabitSliver extends ConsumerWidget {
+  const _HabitSliver({required this.state, required this.ordered});
+
+  final AsyncValue<List<HabitModel>> state;
+  final List<HabitModel> ordered;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return state.when(
+      loading: () => const SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: CircularProgressIndicator(
+              semanticsLabel: 'Memuat rutinitas',
+            ),
+          ),
+        ),
+      ),
+      error: (error, _) => SliverToBoxAdapter(
+        child: StateMessage.error(
+          message: errorText(error),
+          onRetry: () => ref.read(habitNotifierProvider.notifier).retryFetch(),
+        ),
+      ),
+      data: (habits) {
+        if (habits.isEmpty) {
+          return const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: 88),
+              child: StateMessage(
+                figure: BlockFigure.steps([0, 0.35, 0.7, 1], size: 190),
+                title: 'Belum ada rutinitas.\nYuk, buat kebiasaan pertamamu!',
+                message: 'Tekan tombol + di pojok kanan bawah untuk memulai.',
+              ),
+            ),
+          );
+        }
+        final titles = {for (final h in habits) h.id: h.title};
+        return SliverPadding(
+          // Ruang bawah agar kartu terakhir tidak tertutup FAB.
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 88),
+          sliver: SliverList.builder(
+            key: const Key('dashboard_habit_list'),
+            itemCount: ordered.length,
+            itemBuilder: (context, index) => _buildItem(
+              context,
+              ref,
+              ordered[index],
+              titles[ordered[index].parentHabitId],
             ),
           ),
         );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        showAppSnackBar(context, errorText(e), isError: true);
-      }
-    }
+      },
+    );
+  }
+
+  Widget _buildItem(
+    BuildContext context,
+    WidgetRef ref,
+    HabitModel habit,
+    String? parentName,
+  ) {
+    final p = AppPalette.of(context);
+    return Dismissible(
+      key: Key(habit.id),
+      direction: DismissDirection.endToStart,
+      background: Container(
+        margin: const EdgeInsets.only(bottom: HabitCard.gap),
+        decoration: BoxDecoration(
+          color: p.dangerFill,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 22),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Icon(Icons.delete_outline, color: p.onDangerFill),
+            const SizedBox(width: 8),
+            Text(
+              'Hapus',
+              style: Theme.of(context)
+                  .textTheme
+                  .labelLarge
+                  ?.copyWith(color: p.onDangerFill),
+            ),
+          ],
+        ),
+      ),
+      onDismissed: (_) => deleteHabitWithUndo(context, ref, habit),
+      child: HabitCard(
+        habit: habit,
+        parentName: parentName,
+        onToggle: () => _toggleCheckIn(context, ref, habit),
+        onCaptureMoment: () => _captureMoment(context, ref, habit),
+        onOpenMenu: () => showHabitMenu(context, ref, habit),
+      ),
+    );
   }
 
   /// Check-in / batal check-in dengan umpan balik (P8): SnackBar singkat saat
@@ -684,11 +481,12 @@ class DashboardScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     HabitModel habit,
-    DateTime today,
   ) async {
-    final notifier = ref.read(habitNotifierProvider.notifier);
+    final today = ref.read(todayProvider);
     try {
-      await notifier.toggleCheckIn(habit.id, today);
+      await ref
+          .read(habitNotifierProvider.notifier)
+          .toggleCheckIn(habit.id, today);
       if (!context.mounted) return;
       final updated = ref
           .read(habitNotifierProvider)
@@ -699,7 +497,7 @@ class DashboardScreen extends ConsumerWidget {
       showAppSnackBar(
         context,
         done
-            ? '"${habit.title}" selesai hari ini ✓'
+            ? '"${habit.title}" selesai hari ini'
             : 'Check-in "${habit.title}" dibatalkan',
         duration: const Duration(seconds: 2),
       );
@@ -709,7 +507,7 @@ class DashboardScreen extends ConsumerWidget {
     }
   }
 
-  void _captureMoment(
+  Future<void> _captureMoment(
     BuildContext context,
     WidgetRef ref,
     HabitModel habit,
@@ -729,54 +527,51 @@ class DashboardScreen extends ConsumerWidget {
     }
     if (!context.mounted) return;
 
-    final message = CameraHelper.messageFor(status, habit.title);
-    switch (status) {
-      case CaptureStatus.saved:
-        showAppSnackBar(context, message);
-      case CaptureStatus.cancelled:
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            key: const Key('camera_cancelled_snackbar'),
-            content: Text(message),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      case CaptureStatus.permissionDenied:
-      case CaptureStatus.failed:
-        showAppSnackBar(context, message, isError: true);
-    }
+    showAppSnackBar(
+      context,
+      CameraHelper.messageFor(status, habit.title),
+      key: status == CaptureStatus.cancelled
+          ? const Key('camera_cancelled_snackbar')
+          : null,
+      isError: status == CaptureStatus.permissionDenied ||
+          status == CaptureStatus.failed,
+    );
   }
 }
 
-/// Titik kecil di ikon awan: hijau = tersinkron, oranye = menunggu/sedang
+/// Titik kecil di ikon awan: hijau = tersinkron, kuning = menunggu/sedang
 /// sinkron, merah = gagal atau perlu dipilih (konflik). Tidak tampil saat
-/// sinkron otomatis mati / belum login.
+/// sinkron otomatis mati / belum login. Keterangan lengkapnya ada di Cloud
+/// Sync dan dibacakan pembaca layar.
 class _AutoSyncDot extends StatelessWidget {
   const _AutoSyncDot({required this.status});
 
   final AutoSyncStatus status;
 
-  static Color? colorFor(AutoSyncStatus status) => switch (status) {
-        AutoSyncStatus.synced => const Color(0xFF22C55E),
-        AutoSyncStatus.pending || AutoSyncStatus.syncing =>
-          const Color(0xFFF59E0B),
-        AutoSyncStatus.error || AutoSyncStatus.conflict =>
-          const Color(0xFFEF4444),
-        AutoSyncStatus.off || AutoSyncStatus.notLoggedIn => null,
-      };
-
   @override
   Widget build(BuildContext context) {
-    final color = colorFor(status);
+    final p = AppPalette.of(context);
+    final (color, label) = switch (status) {
+      AutoSyncStatus.synced => (p.success, 'Data sudah tersinkron'),
+      AutoSyncStatus.pending ||
+      AutoSyncStatus.syncing =>
+        (p.warning, 'Menunggu sinkron'),
+      AutoSyncStatus.error => (p.danger, 'Sinkron gagal'),
+      AutoSyncStatus.conflict => (p.danger, 'Sinkron perlu dipilih'),
+      AutoSyncStatus.off || AutoSyncStatus.notLoggedIn => (null, null),
+    };
     if (color == null) return const SizedBox.shrink();
-    return Container(
-      key: Key('auto_sync_dot_${status.name}'),
-      width: 9,
-      height: 9,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-        border: Border.all(color: AppColors.navy, width: 1.5),
+    return Semantics(
+      label: label,
+      child: Container(
+        key: Key('auto_sync_dot_${status.name}'),
+        width: 10,
+        height: 10,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: p.background, width: 1.5),
+        ),
       ),
     );
   }

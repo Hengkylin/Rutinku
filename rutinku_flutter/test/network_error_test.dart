@@ -41,10 +41,27 @@ void main() {
       );
     });
 
-    test('error auth lain tetap memakai pesan dari Supabase', () {
+    test('error Supabase yang umum tampil dalam bahasa Indonesia', () {
+      for (final error in const [
+        AuthException('Invalid login credentials'),
+        AuthException('apa pun', code: 'invalid_credentials'),
+      ]) {
+        expect(AuthService.errorMessage(error), 'Email atau password salah.');
+      }
       expect(
-        AuthService.errorMessage(AuthException('Invalid login credentials')),
-        'Invalid login credentials',
+        AuthService.errorMessage(const AuthException('User already registered')),
+        contains('sudah terdaftar'),
+      );
+      expect(
+        AuthService.errorMessage(const AuthException('Email not confirmed')),
+        contains('belum diverifikasi'),
+      );
+    });
+
+    test('error Supabase yang tidak dikenal tetap memakai pesannya', () {
+      expect(
+        AuthService.errorMessage(const AuthException('Something unusual')),
+        'Something unusual',
       );
     });
 

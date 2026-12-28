@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_palette.dart';
 
-/// Tombol aksi utama RutinKu (navy, sudut 14, teks tebal) dengan status
-/// loading. Dipakai bersama oleh kelima layar autentikasi agar tampilannya
-/// seragam dan tidak ditulis ulang di setiap layar.
+/// Tombol aksi utama RutinKu dengan status loading. Bentuk dan warna dasarnya
+/// dari `elevatedButtonTheme` di `AppTheme`.
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,
@@ -24,27 +23,19 @@ class PrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.navy,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        elevation: 0,
-      ),
+      style: ElevatedButton.styleFrom(minimumSize: const Size(64, 52)),
       onPressed: isLoading ? null : onPressed,
       child: isLoading
-          ? const SizedBox(
+          ? SizedBox(
               width: 20,
               height: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 2.4,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                color: AppPalette.of(context).ink,
+                semanticsLabel: 'Sedang diproses',
               ),
             )
-          : Text(
-              text,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-            ),
+          : Text(text),
     );
   }
 }

@@ -2,22 +2,26 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/legacy.dart';
 
+import '../notifiers/assistant_notifier.dart';
 import '../notifiers/auto_sync_notifier.dart';
+import '../notifiers/nav_notifier.dart';
 import '../notifiers/today_notifier.dart';
+import '../notifiers/update_notifier.dart';
 import '../services/app_logger.dart';
 import '../services/auth_service.dart';
 import '../services/session_policy.dart';
+import '../theme/app_palette.dart';
 import '../widgets/app_snackbar.dart';
+import '../widgets/update_sheet.dart';
 import 'analytics_screen.dart';
+import 'assistant_screen.dart';
 import 'calendar_screen.dart';
 import 'dashboard_screen.dart';
 import 'login_screen.dart';
 import 'profile_screen.dart';
-import '../theme/app_colors.dart';
 
-final bottomNavIndexProvider = StateProvider<int>((ref) => 0);
+export '../notifiers/nav_notifier.dart';
 
 class MainScreen extends ConsumerStatefulWidget {
   const MainScreen({super.key, this.authService});
@@ -44,7 +48,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Diperiksa saat aplikasi dibuka (cold start) ...
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkSession());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onForeground());
   }
 
   @override
@@ -57,7 +61,23 @@ class _MainScreenState extends ConsumerState<MainScreen>
   // ... dan setiap kali aplikasi kembali dari latar belakang.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _checkSession();
+    if (state == AppLifecycleState.resumed) _onForeground();
+  }
+
+  void _onForeground() {
+    unawaited(_checkSession());
+    unawaited(_checkUpdate());
+  }
+
+  /// Mengecek versi baru tanpa menahan aplikasi. Lembar update tidak dibuka
+  /// di atas form atau dialog yang sedang dipakai; tandanya tetap ada di
+  /// Milikku.
+  Future<void> _checkUpdate() async {
+    final shouldTell =
+        await ref.read(updateProvider.notifier).checkAutomatically();
+    if (!shouldTell || !mounted || _expiring) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    await UpdateSheet.show(context);
   }
 
   bool get _loggedIn {
@@ -116,11 +136,19 @@ class _MainScreenState extends ConsumerState<MainScreen>
     final currentIndex = ref.watch(bottomNavIndexProvider);
     // Sinkron otomatis ke Supabase aktif selama pengguna login (MainScreen).
     ref.watch(autoSyncProvider);
+    // Percakapan asisten bertahan selama MainScreen terbuka (lihat
+    // AssistantNotifier).
+    ref.listen(assistantProvider, (_, _) {});
 
+    final hasUpdate =
+        ref.watch(updateProvider.select((update) => update.release != null));
+
+    // Urutan sama dengan [MainTab] dan [_destinations].
     final screens = const [
       DashboardScreen(),
       CalendarScreen(),
       AnalyticsScreen(),
+      AssistantScreen(),
       ProfileScreen(),
     ];
 
@@ -134,20 +162,21 @@ class _MainScreenState extends ConsumerState<MainScreen>
       builder: (context, constraints) {
         if (constraints.maxWidth >= wideLayoutBreakpoint) {
           return Scaffold(
-            backgroundColor: AppColors.background,
             body: Row(
               children: [
                 SafeArea(
                   right: false,
                   child: NavigationRail(
                     key: const Key('main_navigation_rail'),
+                    // HP landscape: lima tujuan bisa lebih tinggi dari layar.
+                    scrollable: true,
                     selectedIndex: currentIndex,
                     onDestinationSelected: select,
                     labelType: NavigationRailLabelType.all,
                     destinations: [
                       for (final d in _destinations)
                         NavigationRailDestination(
-                          icon: Icon(d.icon),
+                          icon: _tabIcon(d, hasUpdate: hasUpdate),
                           selectedIcon: Icon(d.selectedIcon),
                           label: Text(d.label),
                         ),
@@ -169,7 +198,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
             destinations: [
               for (final d in _destinations)
                 NavigationDestination(
-                  icon: Icon(d.icon),
+                  icon: _tabIcon(d, hasUpdate: hasUpdate),
                   selectedIcon: Icon(d.selectedIcon),
                   label: d.label,
                 ),
@@ -179,6 +208,21 @@ class _MainScreenState extends ConsumerState<MainScreen>
       },
     );
   }
+}
+
+/// Ikon tab; Milikku diberi titik selama ada update yang belum dipasang.
+Widget _tabIcon(_Destination destination, {required bool hasUpdate}) {
+  if (!hasUpdate || destination != _destinations[MainTab.profile.index]) {
+    return Icon(destination.icon);
+  }
+  return Builder(
+    builder: (context) => Badge(
+      key: const Key('update_badge'),
+      backgroundColor: AppPalette.of(context).warning,
+      smallSize: 8,
+      child: Icon(destination.icon, semanticLabel: 'Ada update aplikasi'),
+    ),
+  );
 }
 
 /// Lebar minimum (dp) untuk memakai NavigationRail di samping.
@@ -200,5 +244,6 @@ const _destinations = [
     'Kalender',
   ),
   _Destination(Icons.bar_chart_rounded, Icons.bar_chart_rounded, 'Analitik'),
+  _Destination(Icons.forum_outlined, Icons.forum, 'Asisten'),
   _Destination(Icons.person_outline, Icons.person, 'Milikku'),
 ];

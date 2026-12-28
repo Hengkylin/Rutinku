@@ -9,7 +9,6 @@ import '../widgets/auth_header.dart';
 import '../widgets/auth_input_decoration.dart';
 import '../widgets/primary_button.dart';
 import 'update_password_screen.dart';
-import '../theme/app_colors.dart';
 
 /// Langkah 2 reset password: memasukkan kode 6 digit dari email.
 /// Jika kode benar, Supabase membuat sesi recovery dan layar ini diganti
@@ -30,7 +29,6 @@ class VerifyResetCodeScreen extends StatefulWidget {
 }
 
 class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
-
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
 
@@ -102,118 +100,64 @@ class _VerifyResetCodeScreenState extends State<VerifyResetCodeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.navy,
-        elevation: 0,
-        title: const Text(
-          'Masukkan Kode',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: AppColors.navy,
-          ),
+    return AuthPage(
+      children: [
+        AuthHeader(
+          icon: Icons.mark_email_read_outlined,
+          title: 'Cek Email Anda',
+          subtitle: 'Kami telah mengirim kode ${Validators.otpLength} digit '
+              'ke ${widget.email}. Kode hanya bisa dipakai sekali dan '
+              'berlaku terbatas.',
         ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AuthHeader(
-                    icon: Icons.mark_email_read_outlined,
-                    title: 'Cek Email Anda',
-                    subtitle:
-                        'Kami telah mengirim kode ${Validators.otpLength} digit '
-                        'ke ${widget.email}. Kode hanya bisa dipakai sekali dan '
-                        'berlaku terbatas.',
-                  ),
-                  const SizedBox(height: 28),
-                  _buildForm(),
-                  const SizedBox(height: 12),
-                  _buildResendButton(),
+        const SizedBox(height: 28),
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                key: const Key('reset_code_field'),
+                controller: _codeController,
+                enabled: !_isBusy,
+                autofocus: true,
+                keyboardType: TextInputType.number,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                textInputAction: TextInputAction.done,
+                // Angka besar dan renggang agar mudah dicocokkan dengan email.
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineMedium
+                    ?.copyWith(letterSpacing: 8),
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(Validators.otpLength),
                 ],
+                onFieldSubmitted: (_) => _handleVerify(),
+                decoration:
+                    authInputDecoration('Kode Reset', Icons.pin_outlined),
+                validator: Validators.validateOtpCode,
               ),
-            ),
+              const SizedBox(height: 24),
+              PrimaryButton(
+                key: const Key('reset_code_submit_button'),
+                text: 'Verifikasi Kode',
+                isLoading: _isVerifying,
+                onPressed: _isBusy ? null : _handleVerify,
+              ),
+            ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildForm() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+        const SizedBox(height: 12),
+        TextButton(
+          key: const Key('reset_code_resend_button'),
+          onPressed: _isBusy ? null : _handleResend,
+          child: Text(
+            _isResending
+                ? 'Mengirim ulang...'
+                : 'Tidak menerima kode? Kirim ulang kode',
           ),
-        ],
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              key: const Key('reset_code_field'),
-              controller: _codeController,
-              enabled: !_isBusy,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              autofillHints: const [AutofillHints.oneTimeCode],
-              textInputAction: TextInputAction.done,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 8,
-                color: AppColors.navy,
-              ),
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(Validators.otpLength),
-              ],
-              onFieldSubmitted: (_) => _handleVerify(),
-              decoration: authInputDecoration('Kode Reset', Icons.pin_outlined),
-              validator: Validators.validateOtpCode,
-            ),
-            const SizedBox(height: 24),
-            PrimaryButton(
-              key: const Key('reset_code_submit_button'),
-              text: 'Verifikasi Kode',
-              isLoading: _isVerifying,
-              onPressed: _isBusy ? null : _handleVerify,
-            ),
-          ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildResendButton() {
-    return TextButton(
-      key: const Key('reset_code_resend_button'),
-      onPressed: _isBusy ? null : _handleResend,
-      style: TextButton.styleFrom(foregroundColor: AppColors.navy),
-      child: Text(
-        _isResending ? 'Mengirim ulang...' : 'Tidak menerima kode? Kirim ulang kode',
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
+      ],
     );
   }
 }

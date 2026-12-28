@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:rutinku_flutter/theme/app_palette.dart';
 import 'package:rutinku_flutter/models/habit_model.dart';
 import 'package:rutinku_flutter/notifiers/habit_notifier.dart';
 import 'package:rutinku_flutter/notifiers/profile_notifier.dart';
@@ -124,7 +125,7 @@ void main() {
       // Tombol check-in rutinitas pertama bisa langsung diketuk.
       await tester.tap(find.byKey(const Key('habit_checkin_a')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('selesai hari ini'), findsOneWidget);
+      expect(find.textContaining('" selesai hari ini'), findsOneWidget);
     });
 
     testWidgets('layar pendek & sempit: seluruh dashboard ikut menggulir',
@@ -224,6 +225,12 @@ void main() {
       expect(find.byTooltip('Tambah rutinitas'), findsOneWidget);
       expect(find.byTooltip('Cloud Sync'), findsOneWidget);
       expect(find.byTooltip('Pengingat'), findsOneWidget);
+      // Huruf tes lebih lebar dari Roboto, jadi kartu ketiga perlu digulir.
+      await tester.drag(
+        find.byKey(const Key('dashboard_scroll')),
+        const Offset(0, -260),
+      );
+      await tester.pumpAndSettle();
       expect(find.byTooltip('Edit rutinitas'), findsNWidgets(3));
       expect(find.byTooltip('Abadikan Momen'), findsNWidgets(3));
       expect(
@@ -249,7 +256,12 @@ void main() {
 
       await tester.tap(find.byKey(const Key('habit_checkin_b')));
       await tester.pumpAndSettle();
-      expect(find.text('"Baca Buku" selesai hari ini ✓'), findsOneWidget);
+      expect(find.text('"Baca Buku" selesai hari ini'), findsOneWidget);
+
+      // SnackBar check-in hilang sendiri setelah 2 detik.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
 
       await tester.tap(find.byKey(const Key('habit_checkin_b')));
       await tester.pumpAndSettle();
@@ -274,7 +286,7 @@ void main() {
 
       expect(find.text('Gagal menyimpan check-in. Coba lagi.'), findsOneWidget);
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, Colors.red.shade600);
+      expect(snackBar.backgroundColor, AppPalette.light.dangerFill);
       expect(find.bySemanticsLabel('Tandai "Baca Buku" selesai'),
           findsOneWidget);
       handle.dispose();

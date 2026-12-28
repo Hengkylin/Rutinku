@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'notifiers/theme_mode_notifier.dart';
 import 'services/app_logger.dart';
 import 'services/notification_service.dart';
 import 'services/secure_session_storage.dart';
@@ -35,15 +38,32 @@ Future<void> main() async {
     );
     log.info('Supabase siap');
   } catch (e, s) {
+    // Tidak dilempar ulang: tanpa runApp() pengguna hanya melihat layar
+    // kosong. Aplikasi tetap terbuka di halaman Login dengan pesan galat.
     log.severe('Gagal inisialisasi Supabase', e, s);
-    rethrow;
   }
 
-  // Inisialisasi Smart Reminder & minta izin notifikasi
+  // Zona waktu & plugin notifikasi harus siap sebelum rutinitas menjadwalkan
+  // pengingat. Kegagalannya tidak boleh menahan aplikasi terbuka.
   final notificationService = NotificationService();
-  await notificationService.init();
-  await notificationService.requestPermission();
+  try {
+    await notificationService.init();
+  } catch (e, s) {
+    log.severe('Gagal menyiapkan notifikasi', e, s);
+  }
 
-  // Bungkus App() dengan ProviderScope
-  runApp(const ProviderScope(child: App()));
+  final themeMode = await ThemeModeNotifier.loadSaved();
+
+  runApp(
+    ProviderScope(
+      overrides: [initialThemeModeProvider.overrideWithValue(themeMode)],
+      child: const App(),
+    ),
+  );
+
+  // Izin diminta setelah layar pertama tampil. Sebelumnya dialog izin menahan
+  // runApp(), jadi pengguna ditanya di atas layar kosong.
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => unawaited(notificationService.requestPermission()),
+  );
 }

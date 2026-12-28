@@ -21,6 +21,13 @@ class SyncRepository {
 
   final SupabaseClient? _client;
 
+  /// JSON rutinitas yang persis dikirim oleh backup, atau ditulis oleh
+  /// restore, yang terakhir berhasil. Data di HP bisa sudah berubah lagi
+  /// begitu jawaban server tiba, jadi sinkron otomatis mencatat nilai ini
+  /// sebagai isi cloud, bukan membaca ulang data HP.
+  String? get lastSyncedJson => _lastSyncedJson;
+  String? _lastSyncedJson;
+
   SupabaseClient get _supabase => _client ?? Supabase.instance.client;
 
   /// Pengguna yang sedang login (null jika belum login).
@@ -68,6 +75,7 @@ class SyncRepository {
       },
       onConflict: 'user_id',
     );
+    _lastSyncedJson = localJsonString;
     return true;
   }
 
@@ -88,6 +96,7 @@ class SyncRepository {
     final habits = parseHabits(jsonString); // validasi sebelum menimpa
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(HabitRepository.storageKey, jsonString);
+    _lastSyncedJson = jsonString;
     return habits;
   }
 

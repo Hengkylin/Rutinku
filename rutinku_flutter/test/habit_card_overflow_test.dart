@@ -34,7 +34,7 @@ void main() {
             // Sama dengan padding daftar di DashboardScreen.
             padding: const EdgeInsets.symmetric(horizontal: 20),
             children: [
-              HabitCard(habit: habit, onToggle: () {}, onLongPress: () {}),
+              HabitCard(habit: habit, onToggle: () {}, onOpenMenu: () {}),
             ],
           ),
         ),
@@ -68,7 +68,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text('2 hari'), findsOneWidget);
+    expect(find.text('2 hari beruntun', findRichText: true), findsOneWidget);
   });
 
   testWidgets('dengan jam pengingat: jam tetap tampil', (tester) async {

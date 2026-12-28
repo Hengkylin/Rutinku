@@ -34,8 +34,9 @@ enum AutoSyncStatus {
   /// Percobaan terakhir gagal (mis. tidak ada internet); akan dicoba lagi.
   error,
 
-  /// HP dan cloud punya data berbeda dan HP ini belum pernah sinkron:
-  /// pengguna harus memilih Backup (data HP) atau Restore (data cloud).
+  /// HP dan cloud punya data berbeda dan tidak bisa dipastikan mana yang
+  /// terbaru (HP ini belum pernah sinkron, atau keduanya berubah sejak sinkron
+  /// terakhir): pengguna harus memilih Backup (data HP) atau Restore (cloud).
   conflict,
 }
 
@@ -77,11 +78,17 @@ final autoSyncRetryProvider =
 final autoSyncCancelRemindersProvider = Provider<Future<void> Function()>(
     (ref) => NotificationService().cancelAllReminders);
 
+/// Langkah yang diambil satu putaran sinkron (lihat [AutoSyncNotifier._decide]).
+enum _SyncStep { none, upload, download, ask }
+
 /// Sinkronisasi otomatis "snapshot" ke Supabase (tabel `user_data`):
-/// - backup otomatis beberapa detik setelah data rutinitas berubah;
-/// - restore otomatis saat login di HP yang datanya masih kosong;
-/// - berhenti dan meminta pilihan pengguna bila data HP & cloud berbeda dan
-///   HP ini belum pernah sinkron (agar cloud tidak tertimpa diam-diam);
+/// - setiap putaran membaca cloud dulu, lalu membandingkannya dengan data HP
+///   dan dengan isi sinkron terakhir ([AutoSyncNotifier.baseKey]);
+/// - hanya HP yang berubah -> backup (beberapa detik setelah perubahan);
+/// - hanya cloud yang berubah (mis. dari HP lain) -> restore;
+/// - HP belum pernah sinkron dan datanya kosong -> restore;
+/// - keduanya berubah, atau HP berisi data tetapi belum pernah sinkron ->
+///   berhenti dan meminta pilihan pengguna, tidak ada yang ditimpa diam-diam;
 /// - gagal/offline -> tetap "menunggu", dicoba lagi otomatis dan saat
 ///   aplikasi dibuka kembali.
 ///
@@ -98,6 +105,15 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
   static const String lastSyncKey = 'rutinku_last_sync_at';
   static const String pendingKey = 'rutinku_sync_pending';
 
+  /// Isi daftar rutinitas pada sinkron terakhir. Pembanding untuk tahu sisi
+  /// mana yang berubah sejak itu: HP ini, cloud (dari HP lain), atau keduanya.
+  static const String baseKey = 'rutinku_sync_base';
+
+  /// Isi yang sedang dikirim. Jika balasan server hilang di jalan, cloud
+  /// sudah berisi data ini walaupun [baseKey] belum diperbarui; tanpa catatan
+  /// ini kiriman HP sendiri disangka perubahan dari HP lain.
+  static const String uploadingKey = 'rutinku_sync_uploading';
+
   /// ID akun pemilik data rutinitas lokal. Data lokal (SharedPreferences)
   /// dipakai bersama semua akun di HP yang sama, jadi harus ditandai agar
   /// rutinitas akun A tidak muncul (dan ter-backup) di akun B.
@@ -108,6 +124,8 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
     HabitRepository.storageKey,
     lastSyncKey,
     pendingKey,
+    baseKey,
+    uploadingKey,
   ];
 
   /// Kunci simpanan data lokal milik akun [userId] yang sedang tidak login.
@@ -121,8 +139,16 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
   Timer? _debounceTimer;
   Timer? _retryTimer;
   String? _lastSeenJson;
-  String? _lastSyncedJson;
+
+  /// Salinan [baseKey] di memori, sudah dirapikan lewat [_normalize].
+  /// `null` = belum diketahui (belum pernah sinkron, atau versi lama aplikasi).
+  String? _baseJson;
   bool _disposed = false;
+
+  /// Putaran sinkron berjalan bergantian, supaya dua putaran tidak
+  /// memutuskan dari data yang sama.
+  Future<void> _queue = Future<void>.value();
+  int _running = 0;
 
   /// True selama cek awal: perubahan daftar rutinitas yang dipicu oleh
   /// pergantian akun / restore otomatis tidak boleh memicu upload.
@@ -154,7 +180,9 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
       final first = _lastSeenJson == null;
       if (json == _lastSeenJson) return;
       _lastSeenJson = json;
-      if (!first) _onLocalChange();
+      // Sama dengan isi sinkron terakhir = hasil restore, bukan perubahan
+      // pengguna yang perlu dikirim.
+      if (!first && json != _baseJson) _onLocalChange();
     }, fireImmediately: true);
 
     Future.microtask(_start);
@@ -184,18 +212,20 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
   Future<void> syncNow() async {
     if (!state.enabled || state.status == AutoSyncStatus.conflict) return;
     if (!_loggedIn()) return;
-    await _backup();
+    await _sync();
   }
 
   /// Dipanggil setelah Backup/Restore manual berhasil: data HP & cloud kini
-  /// sama, konflik (jika ada) selesai.
+  /// sama, konflik (jika ada) selesai. Perubahan yang dibuat selama prosesnya
+  /// berjalan dikirim menyusul.
   Future<void> recordManualSync() async {
     // Hanya memperbarui status; tidak boleh menggagalkan backup/restore
     // manual yang sudah berhasil.
     try {
       final prefs = await SharedPreferences.getInstance();
-      _lastSyncedJson = prefs.getString(HabitRepository.storageKey) ?? '[]';
-      await _markSynced(prefs);
+      final localJson = _localJson(prefs);
+      await _markSynced(prefs, _repo.lastSyncedJson ?? localJson);
+      if (await _hasUnsentChange()) _onLocalChange();
     } catch (e, s) {
       _log.warning('Gagal mencatat sinkron manual', e, s);
     }
@@ -217,13 +247,15 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
           (pending ||
               state.status == AutoSyncStatus.pending ||
               state.status == AutoSyncStatus.error)) {
-        await _backup(scheduleRetry: false);
+        await _sync(scheduleRetry: false);
       }
       final owner = prefs.getString(ownerKey) ?? _userId();
       if (owner != null) await _stash(prefs, owner);
       await prefs.remove(ownerKey);
+      _debounceTimer?.cancel();
+      _retryTimer?.cancel();
       await _cancelReminders();
-      _lastSyncedJson = null;
+      _baseJson = null;
       _update((s) => const AutoSyncState(status: AutoSyncStatus.notLoggedIn));
       ref.invalidate(habitNotifierProvider);
       _log.info('Data lokal disimpan untuk akun sebelumnya (logout)');
@@ -264,20 +296,20 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
       // sinkron otomatis dimatikan).
       await _ensureOwner(prefs);
       if (_disposed) return;
+      final base = prefs.getString(baseKey);
+      _baseJson = base == null ? null : _normalize(base);
       final last = DateTime.tryParse(prefs.getString(lastSyncKey) ?? '');
       _update((s) => s.copyWith(lastSyncedAt: last));
       if (!enabled) {
         _update((s) => s.copyWith(status: AutoSyncStatus.off));
         return;
       }
-      await _initialSync(prefs, hasSyncedBefore: last != null);
+      await _sync();
     } finally {
       _initializing = false;
     }
     // Perubahan pengguna selama cek awal tetap dikirim.
-    if (state.status == AutoSyncStatus.synced &&
-        (prefs.getString(HabitRepository.storageKey) ?? '[]') !=
-            _lastSyncedJson) {
+    if (state.status == AutoSyncStatus.synced && await _hasUnsentChange()) {
       _onLocalChange();
     }
   }
@@ -302,7 +334,6 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
     await prefs.setString(ownerKey, uid);
 
     if (changed) {
-      _lastSyncedJson = null;
       // Alarm akun lama dibatalkan, alarm akun ini dijadwalkan lagi.
       await _resyncReminders();
       ref.invalidate(habitNotifierProvider);
@@ -362,53 +393,128 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
     }
   }
 
-  Future<void> _initialSync(
-    SharedPreferences prefs, {
-    required bool hasSyncedBefore,
-  }) async {
-    final localJson = prefs.getString(HabitRepository.storageKey) ?? '[]';
-    final local = _decode(localJson);
-    _update((s) => s.copyWith(status: AutoSyncStatus.syncing));
-    try {
-      final cloud = await _repo.fetchHabitsFromCloud();
-      if (_disposed) return;
-
-      if (local.isEmpty && cloud.isNotEmpty) {
-        // HP baru / data HP kosong -> pulihkan dari cloud.
-        await _repo.restoreHabitsFromCloud();
-        _log.info('Restore otomatis: ${cloud.length} rutinitas dari cloud');
-        await _resyncReminders();
-        _lastSyncedJson = prefs.getString(HabitRepository.storageKey) ?? '[]';
-        ref.invalidate(habitNotifierProvider);
-        await _markSynced(prefs);
-        return;
-      }
-      if (cloud.isEmpty) {
-        if (local.isEmpty) {
-          _lastSyncedJson = localJson;
-          await _markSynced(prefs);
-        } else {
-          await _backup();
+  /// Satu putaran sinkron: baca cloud, bandingkan, lalu kirim, ambil, atau
+  /// tanyakan. Tidak pernah melempar error.
+  ///
+  /// [quiet]: hanya mengecek perubahan dari HP lain saat aplikasi dibuka
+  /// lagi; jika gagal (offline) status "tersinkron" tidak berubah.
+  Future<void> _sync({bool scheduleRetry = true, bool quiet = false}) {
+    if (!quiet) {
+      _debounceTimer?.cancel();
+      _retryTimer?.cancel();
+    }
+    _running++;
+    final result = _queue.then((_) async {
+      try {
+        await _syncOnce(quiet: quiet);
+      } catch (e, s) {
+        _log.warning('Sinkron otomatis gagal', e, s);
+        if (!quiet || await _hasUnsentChange()) {
+          _failed(scheduleRetry: scheduleRetry);
         }
-        return;
+      } finally {
+        _running--;
       }
-      final same = _encode(local) == _encode(cloud);
-      if (same) {
-        _lastSyncedJson = localJson;
-        await _markSynced(prefs);
-        return;
-      }
-      if (!hasSyncedBefore) {
+    });
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<bool> _hasUnsentChange() async {
+    final prefs = await SharedPreferences.getInstance();
+    return _normalize(_localJson(prefs)) != _baseJson;
+  }
+
+  Future<void> _syncOnce({required bool quiet}) async {
+    if (_disposed) return;
+    if (!_loggedIn()) {
+      _update((s) => s.copyWith(status: AutoSyncStatus.notLoggedIn));
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    if (_disposed) return;
+    final owner = prefs.getString(ownerKey);
+    if (!quiet) _update((s) => s.copyWith(status: AutoSyncStatus.syncing));
+
+    final cloud = await _repo.fetchHabitsFromCloud();
+    // Akun bisa logout selama menunggu jaringan: datanya sudah dipindahkan,
+    // jadi hasil ini tidak boleh ditulis ke penyimpanan akun berikutnya.
+    if (_disposed || prefs.getString(ownerKey) != owner) return;
+
+    // Dibaca SESUDAH cloud, agar ketukan selama menunggu ikut dihitung.
+    final stored = prefs.getString(HabitRepository.storageKey);
+    final local = _decode(stored ?? '[]');
+    switch (_decide(prefs, local: local, cloud: cloud)) {
+      case _SyncStep.none:
+        await _markSynced(prefs, _encode(cloud));
+      case _SyncStep.upload:
+        await _upload(prefs, _encode(local!), owner);
+      case _SyncStep.download:
+        final replaced = await ref
+            .read(habitRepositoryProvider)
+            .replaceAll(cloud, expectedJson: stored);
+        // Data HP baru saja berubah: putuskan ulang dari data terbaru.
+        if (!replaced) return _syncOnce(quiet: quiet);
+        _log.info('Restore otomatis: ${cloud.length} rutinitas dari cloud');
+        await _markSynced(prefs, _encode(cloud));
+        await _resyncReminders();
+        if (!_disposed) ref.invalidate(habitNotifierProvider);
+      case _SyncStep.ask:
         _log.warning('Data HP & cloud berbeda, menunggu pilihan pengguna');
         _update((s) => s.copyWith(status: AutoSyncStatus.conflict));
-        return;
-      }
-      // HP ini sudah pernah sinkron: data HP adalah yang terbaru.
-      await _backup();
-    } catch (e, s) {
-      _log.warning('Sinkron awal gagal', e, s);
-      _failed();
     }
+  }
+
+  /// Menentukan sisi mana yang terbaru. [local] `null` = JSON di HP rusak,
+  /// yang tidak boleh pernah terkirim ke cloud.
+  _SyncStep _decide(
+    SharedPreferences prefs, {
+    required List<HabitModel>? local,
+    required List<HabitModel> cloud,
+  }) {
+    // Cloud kosong tidak pernah mengosongkan HP: bisa jadi baris datanya
+    // belum ada, bukan sengaja dihapus.
+    if (cloud.isEmpty) {
+      return local == null || local.isEmpty ? _SyncStep.none : _SyncStep.upload;
+    }
+    if (local == null) return _SyncStep.download;
+
+    final localJson = _encode(local);
+    final cloudJson = _encode(cloud);
+    if (localJson == cloudJson) return _SyncStep.none;
+
+    if (!prefs.containsKey(lastSyncKey)) {
+      return local.isEmpty ? _SyncStep.download : _SyncStep.ask;
+    }
+    final base = _baseJson;
+    if (base == null) {
+      // Terakhir sinkron dengan versi lama aplikasi: yang diketahui hanya
+      // ada tidaknya perubahan HP yang belum terkirim.
+      return prefs.getBool(pendingKey) ?? false
+          ? _SyncStep.upload
+          : _SyncStep.ask;
+    }
+    final sent = prefs.getString(uploadingKey);
+    final cloudIsOurs =
+        cloudJson == base || (sent != null && cloudJson == _normalize(sent));
+    if (cloudIsOurs) return _SyncStep.upload;
+    return localJson == base ? _SyncStep.download : _SyncStep.ask;
+  }
+
+  Future<void> _upload(
+    SharedPreferences prefs,
+    String localJson,
+    String? owner,
+  ) async {
+    await prefs.setBool(pendingKey, true);
+    await prefs.setString(uploadingKey, localJson);
+    if (_disposed || prefs.getString(ownerKey) != owner) return;
+    await _repo.backupHabitsToCloud();
+    if (_disposed || prefs.getString(ownerKey) != owner) return;
+    _log.info('Backup otomatis berhasil');
+    await _markSynced(prefs, _repo.lastSyncedJson ?? localJson);
+    // Perubahan yang dibuat selama pengiriman dikirim menyusul.
+    if (await _hasUnsentChange()) _onLocalChange();
   }
 
   void _onLocalChange() {
@@ -425,44 +531,20 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
         .then((p) => p.setBool(pendingKey, true))
         .catchError((Object _) => false);
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(_debounce, _backup);
+    _debounceTimer = Timer(_debounce, _sync);
   }
 
   void _onResume() {
-    if (_disposed || !state.enabled) return;
-    if (state.status == AutoSyncStatus.pending ||
-        state.status == AutoSyncStatus.error) {
-      _backup();
-    }
-  }
-
-  Future<void> _backup({bool scheduleRetry = true}) async {
-    _debounceTimer?.cancel();
-    _retryTimer?.cancel();
-    if (_disposed) return;
-    final SharedPreferences prefs;
-    try {
-      prefs = await SharedPreferences.getInstance();
-    } catch (e, s) {
-      _log.warning('Penyimpanan lokal tidak tersedia', e, s);
-      return;
-    }
-    final localJson = prefs.getString(HabitRepository.storageKey) ?? '[]';
-    if (localJson == _lastSyncedJson) {
-      await _markSynced(prefs);
-      return;
-    }
-    _update((s) => s.copyWith(status: AutoSyncStatus.syncing));
-    try {
-      await _repo.backupHabitsToCloud();
-      if (_disposed) return;
-      _lastSyncedJson = localJson;
-      _log.info('Backup otomatis berhasil');
-      await _markSynced(prefs);
-    } catch (e, s) {
-      _log.warning('Backup otomatis gagal, akan dicoba lagi', e, s);
-      await prefs.setBool(pendingKey, true);
-      _failed(scheduleRetry: scheduleRetry);
+    if (_disposed || !state.enabled || _running > 0) return;
+    switch (state.status) {
+      case AutoSyncStatus.pending || AutoSyncStatus.error:
+        _sync();
+      case AutoSyncStatus.synced:
+        // HP lain mungkin sudah mengubah data; diambil sebelum pengguna
+        // mengubah data lama di HP ini.
+        if (_loggedIn()) _sync(quiet: true);
+      default:
+        break;
     }
   }
 
@@ -470,11 +552,16 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
     if (_disposed) return;
     _update((s) => s.copyWith(status: AutoSyncStatus.error));
     _retryTimer?.cancel();
-    if (scheduleRetry) _retryTimer = Timer(_retryDelay, _backup);
+    if (scheduleRetry) _retryTimer = Timer(_retryDelay, _sync);
   }
 
-  Future<void> _markSynced(SharedPreferences prefs) async {
+  /// Mencatat [syncedJson] sebagai isi yang kini sama di HP dan cloud.
+  Future<void> _markSynced(SharedPreferences prefs, String syncedJson) async {
     final now = _clock();
+    final base = _normalize(syncedJson);
+    _baseJson = base;
+    await prefs.setString(baseKey, base);
+    await prefs.remove(uploadingKey);
     await prefs.setString(lastSyncKey, now.toIso8601String());
     await prefs.setBool(pendingKey, false);
     _update((s) => s.copyWith(status: AutoSyncStatus.synced, lastSyncedAt: now));
@@ -503,15 +590,27 @@ class AutoSyncNotifier extends Notifier<AutoSyncState> {
     if (!_disposed) state = change(state);
   }
 
-  static List<HabitModel> _decode(String json) {
+  static String _localJson(SharedPreferences prefs) =>
+      prefs.getString(HabitRepository.storageKey) ?? '[]';
+
+  /// Bentuk baku untuk dibandingkan: data dari versi lama aplikasi mendapat
+  /// field baru dengan nilai bawaannya, jadi pembaruan aplikasi tidak terlihat
+  /// seperti perubahan data.
+  static String _normalize(String json) {
+    final habits = _decode(json);
+    return habits == null ? json : _encode(habits);
+  }
+
+  /// `null` jika [json] rusak.
+  static List<HabitModel>? _decode(String json) {
     try {
       final list = jsonDecode(json);
-      if (list is! List) return [];
+      if (list is! List) return null;
       return list
           .map((e) => HabitModel.fromMap(Map<String, dynamic>.from(e as Map)))
           .toList();
     } catch (_) {
-      return [];
+      return null;
     }
   }
 

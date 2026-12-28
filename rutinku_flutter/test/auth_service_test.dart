@@ -101,12 +101,12 @@ void main() {
       );
     });
 
-    test('error lain memakai pesan dari Supabase', () {
+    test('error lain memakai aturan pesan auth yang sama', () {
       expect(
         AuthService.recoveryCodeErrorMessage(
           const AuthException('Email rate limit exceeded'),
         ),
-        'Email rate limit exceeded',
+        contains('Terlalu banyak email dikirim'),
       );
     });
   });

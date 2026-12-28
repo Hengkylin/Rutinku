@@ -84,23 +84,35 @@ void main() {
         }
       }
       expect(offenders, isEmpty);
-      expect(filesContaining('EditHabitBottomSheet.show('), hasLength(3));
+      expect(
+        filesContaining('EditHabitBottomSheet.show('),
+        unorderedEquals([
+          'lib/screens/assistant_screen.dart',
+          'lib/screens/reminder_screen.dart',
+          'lib/widgets/habit_actions.dart',
+          'lib/widgets/habit_card.dart',
+        ]),
+      );
     });
   });
 
   group('Tanpa duplikasi — warna (langkah D)', () {
-    test('warna utama hanya dideklarasi di AppColors', () {
-      const allowed = {'lib/theme/app_colors.dart'};
-      for (final hex in [
-        '0xFF1E293B', // navy
-        '0xFFD9F99D', // lime
-        '0xFFF8FAFC', // background
-        '0xFF64748B', // slate500
-        '0xFFE2E8F0', // slate200
-      ]) {
-        expect(filesContaining(hex, allowed: allowed), isEmpty, reason: hex);
-      }
-      expect(filesContaining(RegExp(r'static const _(navy|lime)\b')), isEmpty);
+    test('semua warna berasal dari AppPalette (lib/theme)', () {
+      const allowed = {
+        'lib/theme/app_palette.dart',
+        'lib/theme/app_theme.dart',
+      };
+      // Warna yang ditulis langsung di layar tidak ikut berganti saat tema
+      // berubah, jadi tidak boleh ada di luar lib/theme.
+      expect(
+        filesContaining(RegExp(r'\bColor\(0x'), allowed: allowed),
+        isEmpty,
+      );
+      expect(
+        filesContaining(RegExp(r'\bColors\.(?!transparent\b)'),
+            allowed: allowed),
+        isEmpty,
+      );
     });
   });
 

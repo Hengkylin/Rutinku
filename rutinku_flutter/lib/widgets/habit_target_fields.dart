@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../utils/validators.dart';
-import '../theme/app_colors.dart';
+import 'habit_form_parts.dart';
 
 /// Input "Target Harian" (angka, default 1) dan "Satuan" (opsional) untuk
 /// Progressive Habit. Dipakai bersama oleh form tambah & edit kebiasaan.
@@ -21,12 +21,6 @@ class HabitTargetFields extends StatelessWidget {
   final TextEditingController unitController;
   final InputDecoration Function({String? hintText}) decoration;
   final bool enabled;
-
-  static const _labelStyle = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.w600,
-    color: AppColors.slate700,
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +43,7 @@ class HabitTargetFields extends StatelessWidget {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(4),
                   ],
-                  decoration: _withWrappingError(decoration(hintText: '8')),
+                  decoration: decoration(hintText: '8'),
                   validator: Validators.validateTargetValue,
                 ),
               ),
@@ -63,9 +57,7 @@ class HabitTargetFields extends StatelessWidget {
                   key: const Key('habit_unit_field'),
                   controller: unitController,
                   enabled: enabled,
-                  decoration: _withWrappingError(
-                    decoration(hintText: 'gelas, menit, halaman'),
-                  ),
+                  decoration: decoration(hintText: 'gelas, menit'),
                   validator: Validators.validateUnit,
                 ),
               ),
@@ -75,33 +67,20 @@ class HabitTargetFields extends StatelessWidget {
         const SizedBox(height: 8),
         // Menjelaskan kapan kartu memakai tombol [+] agar jumlah tidak
         // tertukar diisi di kolom Satuan.
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.info_outline_rounded, size: 16, color: Colors.grey.shade500),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'Isi Target lebih dari 1 untuk mencatat progres dengan tombol [+], '
-                'mis. target 8 dengan satuan "gelas". Target 1 = cukup centang sekali.',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-              ),
-            ),
-          ],
+        Text(
+          'Target 1 cukup dicentang sekali. Target di atas 1 dicatat bertahap '
+          'dengan tombol [+], misalnya 8 gelas.',
+          style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
     );
   }
 
-  /// Kolom berdampingan cukup sempit; izinkan pesan error lebih dari 1 baris.
-  static InputDecoration _withWrappingError(InputDecoration decoration) =>
-      decoration.copyWith(errorMaxLines: 3);
-
   Widget _buildField({required String label, required Widget child}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: _labelStyle),
+        HabitFieldLabel(label),
         const SizedBox(height: 8),
         child,
       ],

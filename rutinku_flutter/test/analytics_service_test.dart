@@ -56,7 +56,8 @@ final membaca = HabitModel(
 
 /// Jebakan: libur (rest) tiap Kamis. Rest bukan kegagalan; jika ikut
 /// dihitung, Kamis (4 + 1 dari Membaca = 5) akan mengalahkan Selasa (4).
-/// 30 hari: 0%. Minggu ini 0/7, minggu lalu 0/7.
+/// 30 hari: 0%. Hari libur juga tidak masuk penyebut persentase, jadi
+/// minggu ini 0/6 (i = 6 libur) dan minggu lalu 0/6 (i = 13 libur).
 final meditasi = HabitModel(
   id: 'meditasi',
   title: 'Meditasi',
@@ -133,16 +134,16 @@ void main() {
 
   group('getWeeklyProgressComparison', () {
     test('selisih persentase 7 hari terakhir vs 7 hari sebelumnya', () {
-      // Minggu ini  (i 0..6) : 7 + 6 + 7 + 0 = 20 dari 4 x 7 = 28 → 71,43%
-      // Minggu lalu (i 7..13): 7 + 6 + 2 + 0 = 15 dari 28          → 53,57%
-      // Selisih = 5/28 x 100 = +17,857...
-      expect(service.getWeeklyProgressComparison(), closeTo(500 / 28, 1e-9));
+      // Minggu ini  (i 0..6) : 7 + 6 + 7 + 0 = 20 dari 7+7+7+6 = 27 → 74,07%
+      // Minggu lalu (i 7..13): 7 + 6 + 2 + 0 = 15 dari 27            → 55,56%
+      // Selisih = 5/27 x 100 = +18,518...
+      expect(service.getWeeklyProgressComparison(), closeTo(500 / 27, 1e-9));
     });
 
     test('getWeeklyCompletionRates mengembalikan persentase tiap minggu', () {
       final rates = service.getWeeklyCompletionRates();
-      expect(rates.thisWeek, closeTo(2000 / 28, 1e-9)); // 20/28
-      expect(rates.lastWeek, closeTo(1500 / 28, 1e-9)); // 15/28
+      expect(rates.thisWeek, closeTo(2000 / 27, 1e-9)); // 20/27
+      expect(rates.lastWeek, closeTo(1500 / 27, 1e-9)); // 15/27
     });
 
     test('bernilai negatif jika minggu ini lebih buruk', () {

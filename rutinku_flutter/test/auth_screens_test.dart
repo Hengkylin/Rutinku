@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:rutinku_flutter/theme/app_palette.dart';
 import 'package:rutinku_flutter/app.dart';
 import 'package:rutinku_flutter/routes/app_routes.dart';
 import 'package:rutinku_flutter/screens/forgot_password_screen.dart';
@@ -16,7 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// AuthService palsu (mocktail) agar pengujian tidak menembak Supabase.
 class MockAuthService extends Mock implements AuthService {}
 
-const _green = Color(0xFF16A34A);
+final _success = AppPalette.light.snack;
 
 void main() {
   late MockAuthService auth;
@@ -88,12 +90,12 @@ void main() {
       verify(() => auth.resetPassword('user@mail.com')).called(1);
       expect(find.text('Kode reset telah dikirim ke email Anda'), findsOneWidget);
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, _green);
+      expect(snackBar.backgroundColor, _success);
       expect(find.byType(VerifyResetCodeScreen), findsOneWidget);
       expect(find.textContaining('user@mail.com'), findsOneWidget);
     });
 
-    testWidgets('gagal: pesan error Supabase tampil di SnackBar merah',
+    testWidgets('gagal: penyebabnya tampil di SnackBar merah',
         (tester) async {
       when(() => auth.resetPassword(any()))
           .thenThrow(const AuthException('Email rate limit exceeded'));
@@ -103,9 +105,9 @@ void main() {
       await tapVisible(tester, submit);
       await tester.pumpAndSettle();
 
-      expect(find.text('Email rate limit exceeded'), findsOneWidget);
+      expect(find.textContaining('Terlalu banyak email dikirim'), findsOneWidget);
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, Colors.red.shade600);
+      expect(snackBar.backgroundColor, AppPalette.light.dangerFill);
     });
   });
 
@@ -169,7 +171,7 @@ void main() {
         findsOneWidget,
       );
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, Colors.red.shade600);
+      expect(snackBar.backgroundColor, AppPalette.light.dangerFill);
       expect(find.byType(UpdatePasswordScreen), findsNothing);
     });
 
@@ -282,10 +284,14 @@ void main() {
 
     tearDown(() => authEvents.close());
 
+    // App membaca tema dari Riverpod, sama seperti di main.dart.
+    Widget app(Widget home) =>
+        ProviderScope(child: App(home: home, authService: auth));
+
     testWidgets(
         'passwordRecovery (dari verifyOTP) tidak membuka layar dari App, '
         'agar Password Baru tidak terbuka dua kali', (tester) async {
-      await tester.pumpWidget(App(home: const Text('HOME'), authService: auth));
+      await tester.pumpWidget(app(const Text('HOME')));
 
       authEvents.add(const AuthState(AuthChangeEvent.passwordRecovery, null));
       await tester.pumpAndSettle();
@@ -296,9 +302,7 @@ void main() {
 
     testWidgets('link email kedaluwarsa menampilkan SnackBar merah, bukan diam',
         (tester) async {
-      await tester.pumpWidget(
-        App(home: const Scaffold(body: Text('HOME')), authService: auth),
-      );
+      await tester.pumpWidget(app(const Scaffold(body: Text('HOME'))));
 
       authEvents.addError(
         const AuthException(
@@ -314,15 +318,13 @@ void main() {
         findsOneWidget,
       );
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(snackBar.backgroundColor, Colors.red.shade600);
+      expect(snackBar.backgroundColor, AppPalette.light.dangerFill);
       expect(find.byType(UpdatePasswordScreen), findsNothing);
     });
 
     testWidgets('error auth lain (mis. refresh token) tidak menampilkan pesan',
         (tester) async {
-      await tester.pumpWidget(
-        App(home: const Scaffold(body: Text('HOME')), authService: auth),
-      );
+      await tester.pumpWidget(app(const Scaffold(body: Text('HOME'))));
 
       authEvents.addError(const AuthException('Invalid Refresh Token'));
       await tester.pumpAndSettle();
@@ -331,7 +333,7 @@ void main() {
     });
 
     testWidgets('event lain tidak membuka UpdatePasswordScreen', (tester) async {
-      await tester.pumpWidget(App(home: const Text('HOME'), authService: auth));
+      await tester.pumpWidget(app(const Text('HOME')));
 
       authEvents.add(const AuthState(AuthChangeEvent.signedIn, null));
       await tester.pumpAndSettle();
