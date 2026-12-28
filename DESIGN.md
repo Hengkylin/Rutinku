@@ -72,4 +72,6 @@ Tidak ada animasi yang berulang tanpa henti.
 * **Kartu dipakai untuk rutinitas** karena masing-masing punya aksi sendiri; pengaturan dan daftar pertanyaan memakai baris dalam satu panel.
 * **Kalender bulan dibuat sendiri** (`MonthGrid`) menggantikan `table_calendar`: setiap tanggal menjadi tombol yang bisa dicapai keyboard dan dibacakan beserta hasilnya, dan nama harinya berbahasa Indonesia.
 * **Kartu rutinitas hanya memuat yang dibutuhkan untuk menyelesaikannya.** Foto, refleksi, edit, dan balok 7 hari ada di menu yang terbuka saat kartu diketuk.
-* **Panduan awal paling banyak empat halaman** dan selalu bisa dilewati. Halaman pertama mengajar dengan dicoba (menekan tombol menaikkan balok), halaman terakhir hanya berisi pilihan yang langsung berlaku.
+* **Panduan awal paling banyak empat halaman, masing-masing dengan susunan berbeda**, dan selalu bisa dilewati. Halaman 1 dan 2 mengajar dengan dicoba (balok yang naik, kartu yang membuka menu) memakai komponen asli, bukan ilustrasi. Hanya halaman 3 yang berupa daftar, dan ikonnya sama dengan ikon tab supaya dikenali lagi. Halaman 4 berisi pilihan yang langsung berlaku.
+* **Ikon memakai Material bergaris** karena sama dengan ikon sistem Android yang sudah dikenal pengguna. Setiap ikon mewakili isinya (tetes air untuk minum), tidak ada ikon hiasan.
+* **Ungu di atas gelap** hanya karena itu warna kepala kalender di logo. Tidak ada gradasi, cahaya, atau kaca di tema mana pun.

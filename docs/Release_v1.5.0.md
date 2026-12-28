@@ -17,6 +17,6 @@
 - Rutinitas yang belum selesai sekarang berupa petak kosong. Centang hanya berarti selesai.
 
 ## Untuk pengembang
-- `flutter analyze` tanpa isu, `flutter test` 638 lulus.
+- `flutter analyze` tanpa isu, `flutter test` 639 lulus.
 - Tampilan diperiksa dari hasil render widget asli di kedua tema, pada HP kecil, HP mendatar, tablet, dan huruf besar. Belum dicoba di HP Android sebelum rilis.
 - Format data rutinitas tidak berubah. Kunci baru di HP: `rutinku_onboarding_done` dan `rutinku_default_reminder`.

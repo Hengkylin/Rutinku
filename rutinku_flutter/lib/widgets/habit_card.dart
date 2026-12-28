@@ -36,7 +36,6 @@ class HabitCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
     // Semua status "hari ini" memakai todayProvider agar kartu ikut berganti
     // hari saat lewat 00:00 / aplikasi dibuka kembali (issue #4).
     final today = ref.watch(todayProvider);
@@ -57,90 +56,31 @@ class HabitCard extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: gap),
-      child: Material(
-        // Rutinitas yang tidak perlu dikerjakan hari ini menyatu dengan latar.
-        color: isRest || isSkipped || isOffToday ? p.background : p.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: BorderSide(color: p.outline),
-        ),
-        clipBehavior: Clip.antiAlias,
-        // Ketuk atau tahan lama untuk membuka menu. InkWell juga bisa dicapai
-        // dengan Tab lalu Enter, tidak seperti tekan lama saja.
-        child: InkWell(
-          onTap: onOpenMenu,
-          onLongPress: onOpenMenu,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
-            child: Row(
-              children: [
-                Icon(
-                  habitIconFor(habit.title, habit.category),
-                  size: 24,
-                  color: p.ink,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        habit.title,
-                        style: text.titleMedium,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (parentName != null && parentName!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            'Sesudah: $parentName',
-                            style: text.bodySmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      if (details.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 3),
-                          child: Wrap(
-                            spacing: 12,
-                            runSpacing: 2,
-                            children: details,
-                          ),
-                        ),
-                      if (habit.targetValue > 1)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 7),
-                          child: _ProgressBar(
-                            value:
-                                (record?.currentValue ?? 0) / habit.targetValue,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                if (habit.targetValue > 1)
-                  _buildProgressAction(context, ref, record, isCompleted)
-                else
-                  BlockCheckButton(
-                    tapKey: Key('habit_checkin_${habit.id}'),
-                    done: isCompleted,
-                    icon: isRest
-                        ? Icons.hotel_outlined
-                        : isSkipped
-                            ? Icons.skip_next_outlined
-                            : null,
-                    label: isCompleted
-                        ? 'Batalkan selesai "${habit.title}"'
-                        : 'Tandai "${habit.title}" selesai',
-                    onPressed: onToggle,
-                  ),
-              ],
-            ),
-          ),
-        ),
+      child: HabitCardFrame(
+        icon: habitIconFor(habit.title, habit.category),
+        title: habit.title,
+        parentName: parentName,
+        details: details,
+        progress: habit.targetValue > 1
+            ? (record?.currentValue ?? 0) / habit.targetValue
+            : null,
+        inactive: isRest || isSkipped || isOffToday,
+        onTap: onOpenMenu,
+        button: habit.targetValue > 1
+            ? _buildProgressAction(context, ref, record, isCompleted)
+            : BlockCheckButton(
+                tapKey: Key('habit_checkin_${habit.id}'),
+                done: isCompleted,
+                icon: isRest
+                    ? Icons.hotel_outlined
+                    : isSkipped
+                        ? Icons.skip_next_outlined
+                        : null,
+                label: isCompleted
+                    ? 'Batalkan selesai "${habit.title}"'
+                    : 'Tandai "${habit.title}" selesai',
+                onPressed: onToggle,
+              ),
       ),
     );
   }
@@ -289,6 +229,106 @@ class HabitCard extends ConsumerWidget {
             child: const Text('Lanjutkan'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Bentuk kartu rutinitas tanpa datanya. Dipakai [HabitCard] dan peragaan di
+/// panduan awal, supaya yang dipelajari pengguna sama dengan yang ditemui.
+class HabitCardFrame extends StatelessWidget {
+  const HabitCardFrame({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.button,
+    required this.onTap,
+    this.parentName,
+    this.details = const [],
+    this.progress,
+    this.inactive = false,
+  });
+
+  final IconData icon;
+  final String title;
+
+  /// Rutinitas yang dikerjakan sebelum ini; kosong = tidak ditautkan.
+  final String? parentName;
+  final List<Widget> details;
+
+  /// Porsi target angka (0 sampai 1); `null` = tanpa garis progres.
+  final double? progress;
+
+  /// Tidak perlu dikerjakan hari ini: kartunya menyatu dengan latar.
+  final bool inactive;
+  final Widget button;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    final text = Theme.of(context).textTheme;
+    final after = parentName ?? '';
+    return Material(
+      color: inactive ? p.background : p.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        side: BorderSide(color: p.outline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      // Ketuk atau tahan lama untuk membuka menu. InkWell juga bisa dicapai
+      // dengan Tab lalu Enter, tidak seperti tekan lama saja.
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+          child: Row(
+            children: [
+              Icon(icon, size: 24, color: p.ink),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: text.titleMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (after.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          'Sesudah: $after',
+                          style: text.bodySmall,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    if (details.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 2,
+                          children: details,
+                        ),
+                      ),
+                    if (progress != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 7),
+                        child: _ProgressBar(value: progress!),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              button,
+            ],
+          ),
+        ),
       ),
     );
   }

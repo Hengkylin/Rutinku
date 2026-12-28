@@ -141,11 +141,11 @@ void main() {
       expect(byKey('onboarding_back'), findsNothing);
 
       await tap(tester, 'onboarding_next');
-      expect(find.text('Ketuk kartunya untuk yang lain'), findsOneWidget);
+      expect(find.textContaining('kartunya membuka menu'), findsOneWidget);
       await tap(tester, 'onboarding_next');
       expect(find.text('Lihat polanya'), findsOneWidget);
       await tap(tester, 'onboarding_back');
-      expect(find.text('Ketuk kartunya untuk yang lain'), findsOneWidget);
+      expect(find.textContaining('kartunya membuka menu'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -166,7 +166,7 @@ void main() {
         (tester) async {
       await pumpFirstRun(tester);
       await toLastPage(tester);
-      expect(find.text('Mulai'), findsOneWidget);
+      expect(find.text('Mulai mencatat'), findsOneWidget);
       expect(byKey('onboarding_skip').hitTestable(), findsNothing);
     });
 
@@ -214,6 +214,32 @@ void main() {
     await tap(tester, 'onboarding_demo_check');
     expect(today(), (3, 4));
     // Contoh tidak pernah masuk ke data pengguna.
+    expect(await storedHabits(), isEmpty);
+  });
+
+  testWidgets('peragaan kartu: [+] sampai target, koreksi, lalu isi menunya',
+      (tester) async {
+    await pumpFirstRun(tester);
+    await tap(tester, 'onboarding_next');
+    expect(find.text('6 dari 8 gelas'), findsOneWidget);
+    expect(find.text('Isi menunya'), findsNothing);
+
+    await tap(tester, 'onboarding_demo_add');
+    await tester.longPress(byKey('onboarding_demo_add'));
+    await tester.pumpAndSettle();
+    expect(find.text('6 dari 8 gelas'), findsOneWidget);
+
+    await tap(tester, 'onboarding_demo_add');
+    await tap(tester, 'onboarding_demo_add');
+    expect(find.text('8 dari 8 gelas'), findsOneWidget);
+    expect(find.textContaining('Target tercapai'), findsOneWidget);
+    await tap(tester, 'onboarding_demo_add'); // centang: kurangi satu
+    expect(find.text('7 dari 8 gelas'), findsOneWidget);
+
+    await tester.tap(find.text('Contoh: minum air'));
+    await tester.pumpAndSettle();
+    expect(find.text('Isi menunya'), findsOneWidget);
+    expect(find.text('Abadikan momen'), findsOneWidget);
     expect(await storedHabits(), isEmpty);
   });
 

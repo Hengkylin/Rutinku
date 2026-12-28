@@ -11,10 +11,10 @@ import '../theme/app_palette.dart';
 import '../utils/date_id.dart';
 import '../widgets/blocks/block_calendar.dart';
 import '../widgets/blocks/block_check_button.dart';
-import '../widgets/blocks/block_figure.dart';
 import '../widgets/blocks/block_geometry.dart' show reduceMotion;
 import '../widgets/calendar_sheet.dart';
 import '../widgets/default_reminder_picker.dart';
+import '../widgets/habit_card.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/theme_mode_picker.dart';
 
@@ -128,7 +128,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       onPageChanged: (page) => setState(() => _page = page),
                       children: [
                         const _BlockDemoPage(),
-                        const _CardPage(),
+                        const _CardDemoPage(),
                         const _InsightPage(),
                         _PreferencesPage(
                           loadStatus: _notifications.permissionStatus,
@@ -193,7 +193,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   !isLast
                       ? 'Lanjut'
                       : _isFirstRun
-                          ? 'Mulai'
+                          ? 'Mulai mencatat'
                           : 'Selesai',
                   textAlign: TextAlign.center,
                 ),
@@ -245,10 +245,8 @@ class _GuidePage extends StatelessWidget {
     required this.title,
     required this.message,
     required this.children,
-    this.figure,
   });
 
-  final Widget? figure;
   final String title;
   final String message;
   final List<Widget> children;
@@ -261,10 +259,6 @@ class _GuidePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (figure != null) ...[
-            Align(alignment: Alignment.centerLeft, child: figure),
-            const SizedBox(height: 14),
-          ],
           Semantics(
             header: true,
             child: Text(title, style: text.headlineLarge),
@@ -389,50 +383,129 @@ class _BlockDemoPageState extends ConsumerState<_BlockDemoPage>
   }
 }
 
-class _CardPage extends StatelessWidget {
-  const _CardPage();
+/// Peragaan kartu rutinitas: tombolnya mencatat, kartunya membuka menu. Isi
+/// menu baru muncul setelah kartunya diketuk, supaya letaknya diingat dari
+/// mencoba, bukan dari membaca.
+class _CardDemoPage extends StatefulWidget {
+  const _CardDemoPage();
 
   @override
-  Widget build(BuildContext context) => const _GuidePage(
-        figure: BlockFigure.icon(Icons.touch_app_outlined, size: 84),
-        title: 'Ketuk kartunya untuk yang lain',
-        message: 'Tombol di kanan untuk menyelesaikan. Mengetuk kartunya '
-            'membuka menu rutinitas itu.',
-        children: [
-          _Feature(
-            icon: Icons.add_rounded,
-            title: 'Target angka',
-            message: 'Misalnya 8 gelas. Tekan + setiap minum satu, tekan lama '
-                'untuk mengurangi.',
-          ),
-          _Feature(
-            icon: Icons.event_repeat,
-            title: 'Jadwal hari',
-            message: 'Pilih harinya, misalnya Senin, Rabu, dan Jumat. Hari '
-                'lain tidak dihitung terlewat.',
-          ),
-          _Feature(
-            icon: Icons.rate_review_outlined,
-            title: 'Refleksi dan libur',
-            message: 'Catat suasana hati, atau liburkan hari ini tanpa '
-                'memutus hari beruntun.',
-          ),
-          _Feature(
-            icon: Icons.camera_alt_outlined,
-            title: 'Abadikan momen',
-            message: 'Satu foto per rutinitas setiap hari, tersimpan di HP '
-                'ini.',
-          ),
-        ],
-      );
+  State<_CardDemoPage> createState() => _CardDemoPageState();
 }
 
+class _CardDemoPageState extends State<_CardDemoPage>
+    with AutomaticKeepAliveClientMixin {
+  static const _target = 8;
+
+  final _menuKey = GlobalKey();
+  int _glasses = 6;
+  bool _menuOpen = false;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  void _toggleMenu() {
+    setState(() => _menuOpen = !_menuOpen);
+    if (!_menuOpen) return;
+    // Di HP kecil menunya muncul di bawah tepi layar.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final menu = _menuKey.currentContext;
+      if (menu == null || !menu.mounted) return;
+      Scrollable.ensureVisible(
+        menu,
+        duration: reduceMotion(menu)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final text = Theme.of(context).textTheme;
+    final done = _glasses >= _target;
+    void drinkLess() => setState(() => _glasses--);
+
+    return _GuidePage(
+      title: 'Tombolnya mencatat, kartunya membuka menu',
+      message: 'Coba dua-duanya di contoh ini.',
+      children: [
+        HabitCardFrame(
+          key: const Key('onboarding_demo_card'),
+          icon: Icons.water_drop_outlined,
+          title: 'Contoh: minum air',
+          details: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                '$_glasses dari $_target gelas',
+                key: const Key('onboarding_demo_glasses'),
+                style: text.bodySmall,
+              ),
+            ),
+          ],
+          progress: _glasses / _target,
+          onTap: _toggleMenu,
+          button: BlockCheckButton(
+            tapKey: const Key('onboarding_demo_add'),
+            done: done,
+            icon: Icons.add,
+            label: done ? 'Kurangi contoh satu gelas' : 'Tambah contoh satu gelas',
+            hint: done ? null : 'Tekan lama untuk mengurangi',
+            onPressed: done ? drinkLess : () => setState(() => _glasses++),
+            onLongPress: _glasses > 0 ? drinkLess : null,
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          done
+              ? 'Target tercapai. Salah tekan? Ketuk centangnya.'
+              : 'Tekan + setiap minum satu gelas, tekan lama untuk mengurangi.',
+          key: const Key('onboarding_demo_card_hint'),
+          style: text.titleSmall,
+        ),
+        const SizedBox(height: 24),
+        if (!_menuOpen)
+          Text('Sekarang ketuk kartunya.', style: text.bodyMedium)
+        else
+          Column(
+            key: _menuKey,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: const [
+              SectionTitle('Isi menunya'),
+              SizedBox(height: 14),
+              _Feature(
+                icon: Icons.camera_alt_outlined,
+                title: 'Abadikan momen',
+                message: 'Satu foto per hari, tersimpan di HP ini.',
+              ),
+              _Feature(
+                icon: Icons.rate_review_outlined,
+                title: 'Refleksi dan libur',
+                message: 'Hari yang diliburkan tidak memutus hari beruntun.',
+              ),
+              _Feature(
+                icon: Icons.edit_outlined,
+                title: 'Edit',
+                message: 'Atur target, jam pengingat, dan harinya, misalnya '
+                    'Senin, Rabu, Jumat.',
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Satu-satunya halaman berupa daftar. Ikonnya sama dengan ikon tab dan tombol
+/// yang dijelaskan, supaya dikenali lagi di Beranda.
 class _InsightPage extends StatelessWidget {
   const _InsightPage();
 
   @override
   Widget build(BuildContext context) => const _GuidePage(
-        figure: BlockFigure.steps([0.35, 0.7, 1], size: 104),
         title: 'Lihat polanya',
         message: 'Catatanmu bisa dibaca kembali, dan ikut pindah saat kamu ganti '
             'HP.',

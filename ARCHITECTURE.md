@@ -340,7 +340,7 @@ rutinku_flutter/
 ├── android/app/src/main/kotlin/.../AppUpdater.kt  # Izin memasang, pemeriksaan APK, & PackageInstaller
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (638 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (639 Unit & Widget Test)
 │   ├── onboarding_test.dart              # Panduan awal: kapan muncul, navigasi, izin, preferensi, layar kecil
 │   ├── habit_menu_test.dart              # Kartu ringkas & menu rutinitas, Beranda di layar pendek
 │   ├── support/app_harness.dart          # Pembungkus tes: tema, jam tetap, repository asli tanpa notifikasi
