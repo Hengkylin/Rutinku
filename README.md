@@ -17,7 +17,7 @@ Banyak orang kesulitan mempertahankan konsistensi saat mencoba membangun kebiasa
 
 ## Daftar Fitur Inti
 
-Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyimpanan lokal termasuk di fitur 2; lihat [checklist MVP](checklist_mvp.md)). Fitur 8–14 ditambahkan setelah MVP.
+Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyimpanan lokal termasuk di fitur 2; lihat [checklist MVP](checklist_mvp.md)). Fitur 8–15 ditambahkan setelah MVP.
 
 1. **Autentikasi Penuh (Supabase Auth):** Alur akun lengkap dari daftar hingga pemulihan password:
    - **Login** (`/login`) dengan email & password.
@@ -38,13 +38,14 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 12. **Keamanan & Privasi Data:** Sesi login (token Supabase) disimpan terenkripsi dengan Android Keystore, data aplikasi tidak ikut backup Android atau pindah HP, dan data rutinitas dipisahkan per akun sehingga rutinitas satu akun tidak tampil maupun ter-*backup* ke akun lain di HP yang sama.
 13. **Asisten Rutinitas:** Tab percakapan yang merangkum minggu ini, menunjukkan rutinitas yang perlu perhatian, dan memberi saran beserta buktinya (mis. *"Jumat terlewat 4 dari 4 kali"*). Analisis berjalan di perangkat dari catatan pengguna sendiri: gratis, bisa tanpa internet, dan data tidak dikirim ke mana pun. Saran membuka form Edit yang sudah terisi; tidak ada yang berubah sebelum disimpan. Asisten hanya menjawab seputar rutinitas.
 14. **Tema Terang & Gelap:** Pilihan **Sistem / Terang / Gelap** di tab **Milikku**. Pilihan tersimpan dan berlaku sejak layar pertama.
+15. **Update dari Dalam Aplikasi:** Saat ada rilis stabil yang lebih baru di GitHub Releases, aplikasi menampilkan nomor versi, ukuran, dan catatan perubahannya. Pengguna bisa mengunduh dengan progres lalu memasangnya lewat dialog konfirmasi Android, menundanya, atau mengecek sendiri di **Milikku → Update Aplikasi**. Berkas hanya diunduh lewat HTTPS dari repo ini dan diperiksa (sidik jari SHA-256, identitas aplikasi, versi, tanda tangan) sebelum dipasang; rutinitas dan sesi login tetap utuh.
 
 ## Fitur yang Tidak Dikerjakan
 1. **Pembuatan API Backend Kustom dari Nol:** Aplikasi tidak membangun server *backend* mandiri (seperti Node.js/Express) atau *Remote Push Notification Server*, melainkan memanfaatkan layanan BaaS **Supabase** (Auth & PostgreSQL JSONB) dan *Local Notifications* agar pengembangan lebih fokus dan andal.
 2. **Kompatibilitas Khusus iOS:** Konfigurasi izin dan *Local Notification* difokuskan terlebih dahulu untuk ekosistem Android.
 3. **Integrasi Perangkat Keras Eksternal:** Belum mencakup sinkronisasi dengan *Smartwatch* atau *Fitness Tracker*.
 4. **Fitur Jejaring Sosial:** Tidak mencakup *leaderboard* publik antar pengguna atau pembagian otomatis ke media sosial.
-5. **Rilis di Google Play Store:** APK dibagikan lewat GitHub Releases untuk penguji. APK masih ditandatangani *debug key* dengan `applicationId` bawaan, sehingga belum memenuhi syarat Play Store.
+5. **Rilis di Google Play Store:** APK dibagikan lewat GitHub Releases dan diperbarui dari dalam aplikasi. `applicationId`-nya masih bawaan dan izin memasang aplikasi dibatasi Google Play, sehingga belum memenuhi syarat Play Store.
 6. **Sinkronisasi *Real-time* Multi-Perangkat:** Sinkronisasi berupa *snapshot* (seluruh data satu akun sekaligus), bukan penggabungan perubahan dari dua HP yang dipakai bersamaan; bila keduanya sama-sama berubah, pengguna memilih data mana yang dipakai.
 
 ## Kriteria Aplikasi Dinyatakan Berhasil
@@ -52,7 +53,7 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 2. **Persistensi Lokal & Sinkronisasi Cloud Sukses:** Data kebiasaan tersimpan utuh di perangkat meskipun aplikasi ditutup; perubahan terkirim otomatis ke Supabase dalam hitungan detik saat online; dan setelah *Clear storage* atau login di HP Android lain, seluruh kebiasaan beserta pengingatnya kembali tanpa input ulang.
 3. **Notifikasi *Background* & Kamera Berfungsi Aman:** Pengingat lokal muncul sesuai jadwal yang ditentukan pengguna dan fitur *"Abadikan Momen"* berhasil menyimpan foto jurnal kebiasaan tanpa menyebabkan *crash* meskipun izin perangkat ditolak atau aksi dibatalkan.
 4. **Keamanan & Privasi:** Token login tidak tersimpan sebagai teks biasa di perangkat, `ALLOW_BACKUP` tidak aktif pada aplikasi terpasang, dan login dengan akun lain di HP yang sama tidak menampilkan rutinitas akun sebelumnya.
-5. **Akurasi Logika Waktu & Pengujian Terverifikasi:** Perhitungan *streak* bertambah saat *check-in*, mendukung toleransi hari berjalan serta mode istirahat, dan seluruh **471 Unit & Widget Test** lulus 100% (`flutter test` & `flutter analyze` bersih tanpa isu).
+5. **Akurasi Logika Waktu & Pengujian Terverifikasi:** Perhitungan *streak* bertambah saat *check-in*, mendukung toleransi hari berjalan serta mode istirahat, dan seluruh **590 Unit & Widget Test** lulus 100% (`flutter test` & `flutter analyze` bersih tanpa isu).
 
 ## Alur Branch & CI/CD
 
@@ -61,6 +62,8 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 | `main` / `v1.0` | Rilis yang sudah OK |
 | `v1.0_dev` | Fitur & perbaikan bug yang sedang diuji; setiap push yang lolos semua unit test otomatis di-build dan di-deploy ke pre-release **dev-latest** |
 | `v1.1` | Rilis berikutnya dari `v1.0_dev` (tag `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`, `v1.3.1`) |
+
+APK rilis ditandatangani dengan satu kunci tetap dari GitHub Secrets supaya bisa dipasang di atas versi sebelumnya. APK yang terbit sebelum kunci ini dipakai (`v1.3.1` ke bawah) harus dihapus dulu sekali; cadangkan datanya lewat Cloud Sync. Langkahnya ada di [HowToRun bagian 7](HowToRun.md#7-build-apk-release-candidate).
 
 Jika ada unit test yang gagal, GitHub Actions membatalkan build dan deploy sehingga versi Live tetap aman. Detail dan bukti pengujian: [Dokumentasi P11](docs/Dokumentasi_P11_Branching_CICD.md).
 

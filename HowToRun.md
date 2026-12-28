@@ -52,7 +52,7 @@ flutter pub get
 
 > Konfigurasi URL dan *publishable key* Supabase telah diinisialisasi di `lib/main.dart`, sehingga aplikasi dapat langsung dijalankan tanpa konfigurasi `.env` tambahan.
 
-> ⚠️ **Wajib di Supabase Dashboard** (sekali per project): template email **Reset password** harus berisi kode `{{ .Token }}`, dan **Site URL** diisi `io.supabase.rutinku://login-callback/`. Langkah lengkap ada di [bagian 5](#5-catatan-konfigurasi-khusus-android) poin 4–5.
+> ⚠️ **Wajib di Supabase Dashboard** (sekali per project): template email **Reset password** harus berisi kode `{{ .Token }}`, dan **Site URL** diisi `io.supabase.rutinku://login-callback/`. Langkah lengkap ada di [bagian 5](#5-catatan-konfigurasi-khusus-android) poin 4 dan 6.
 
 ---
 
@@ -94,6 +94,9 @@ flutter run -d <device_id>
    - Pilih **Sistem**, **Terang**, atau **Gelap** di bagian **Tema**.
    - Buka tab **Milikku** di navigasi bawah, isi **Nama Lengkap** dan **Nomor Telepon (Opsional)**, lalu tekan **Simpan**.
    - Input yang tidak valid langsung ditandai di bawah field; jika penyimpanan gagal, pesan error tampil di SnackBar merah.
+7. **Update Aplikasi (`UpdateSheet`):**
+   - Saat ada rilis stabil yang lebih baru, lembar "RutinKu x.y.z tersedia" muncul beserta catatan perubahannya. Tekan **Update sekarang** untuk mengunduh, lalu konfirmasi di dialog Android; atau **Nanti** untuk menunda 3 hari.
+   - Untuk mengecek sendiri, buka **Milikku → Update Aplikasi**.
 
 > Saat pertama kali dibuka atau saat fitur terkait digunakan, aplikasi meminta izin notifikasi (Android 13+), izin alarm presisi (Android 12+/14+), serta izin kamera ketika mengambil foto momen. Jika izin **ditolak**, aplikasi tetap berjalan normal tanpa *crash*.
 
@@ -134,7 +137,8 @@ Konfigurasi berikut sudah diterapkan di project (tidak perlu diubah manual):
    </intent-filter>
    ```
    > ⚠️ **Langkah manual wajib:** di **Supabase Dashboard → Authentication → URL Configuration**, isi **Site URL** dengan `io.supabase.rutinku://login-callback/` (disarankan juga menambahkannya di **Redirect URLs**). Link verifikasi pendaftaran diarahkan ke Site URL, sehingga tanpa langkah ini link akan membuka browser, bukan aplikasi. Jika skema diubah, ubah AndroidManifest dan Site URL sekaligus.
-5. **Template email Reset Password berisi kode 6 digit** — reset password **tidak memakai link**, karena link sekali pakai bisa hangus lebih dulu oleh pemindai keamanan email (gejalanya: error `otp_expired` saat link diklik).
+5. **Izin `REQUEST_INSTALL_PACKAGES`**: dipakai update dari dalam aplikasi untuk membuka dialog pemasangan Android (`AppUpdater.kt`). Pengguna tetap harus menyalakan "Izinkan dari sumber ini" sendiri.
+6. **Template email Reset Password berisi kode 6 digit** — reset password **tidak memakai link**, karena link sekali pakai bisa hangus lebih dulu oleh pemindai keamanan email (gejalanya: error `otp_expired` saat link diklik).
 
    > ⚠️ **Langkah manual wajib:** buka **Supabase Dashboard → Authentication → Email Templates** (`https://supabase.com/dashboard/project/_/auth/templates`) → **Reset password**. Ganti *Subject* menjadi `Kode Reset Password RutinKu` dan seluruh *Message body* dengan:
    > ```html
@@ -152,8 +156,11 @@ Konfigurasi berikut sudah diterapkan di project (tidak perlu diubah manual):
 ## 6. Pengujian Otomatis & Analisis Kode
 
 ```bash
-# Seluruh unit test & widget test (502 test)
+# Seluruh unit test & widget test (590 test)
 flutter test
+
+# Pengujian update dari dalam aplikasi: versi, rilis GitHub, unduhan, izin, lembar update, & konfigurasi tanda tangan
+flutter test test/update_model_test.dart test/update_repository_test.dart test/update_notifier_test.dart test/update_sheet_test.dart test/update_config_test.dart
 
 # Pengujian tampilan baru: kontras kedua tema, pilihan tema, kalender balok 3D, & bug yang diperbaiki
 flutter test test/theme_contrast_test.dart test/theme_mode_test.dart test/block_calendar_test.dart test/ui_overhaul_regression_test.dart
@@ -206,8 +213,53 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
 * **Versi** diambil dari `version` di `pubspec.yaml` (saat ini `1.0.0-rc.1+3`: nama versi `1.0.0-rc.1`, *version code* `3`). Naikkan angka setelah `+` setiap membuat build baru agar bisa dipasang menimpa versi lama, dan ganti `rc.N` untuk RC berikutnya.
-* **Tanda tangan (signing):** build release saat ini masih ditandatangani dengan *debug key* (`android/app/build.gradle.kts`). Cukup untuk uji coba dan dibagikan ke penguji (salin APK ke HP lalu izinkan *instal dari sumber tidak dikenal*), tetapi **tidak bisa diunggah ke Google Play**. Untuk Play Store perlu keystore rilis sendiri dan `applicationId` selain `com.example.rutinku_flutter`.
+* **Tanda tangan (signing):** APK dari CI memakai **kunci rilis tetap** jika Secrets-nya sudah diisi (lihat di bawah). Build di laptop memakai *debug key* laptop itu, kecuali `RUTINKU_KEYSTORE_FILE` dan `RUTINKU_KEYSTORE_PASSWORD` diisi. Untuk Google Play masih perlu `applicationId` selain `com.example.rutinku_flutter`, dan izin `REQUEST_INSTALL_PACKAGES` harus dilepas karena Play membatasinya.
 * **R8/shrinking:** build release memperkecil kode & resource. `android/app/src/main/res/raw/keep.xml` menjaga ikon notifikasi (`@mipmap/ic_launcher`) agar tidak terbuang; aturan ProGuard Gson untuk `flutter_local_notifications` (v19+) sudah otomatis.
+
+### Kunci tanda tangan rilis (sekali saja)
+
+Android hanya memasang update jika tanda tangannya **sama** dengan aplikasi yang terpasang. Sebelum ada kunci ini, setiap run GitHub Actions membuat *debug key* baru: kedelapan APK yang terbit sampai 29 Desember 2026 punya sertifikat yang berbeda-beda, jadi tidak satu pun bisa menimpa yang lain. Tag `v*` sengaja gagal di CI selama Secrets berikut belum diisi.
+
+Jalankan di PowerShell. `openssl` sudah ada di Git for Windows, jadi Java tidak diperlukan.
+
+1. Buat folder di luar repo dan kuncinya:
+
+   ```powershell
+   New-Item -ItemType Directory -Force "$HOME\kunci-rutinku"
+   ```
+   ```powershell
+   & "C:\Program Files\Git\usr\bin\openssl.exe" req -x509 -newkey rsa:4096 -sha256 -days 18250 -nodes -subj "/CN=RutinKu" -keyout "$HOME\kunci-rutinku\kunci.pem" -out "$HOME\kunci-rutinku\sertifikat.pem"
+   ```
+2. Bungkus menjadi keystore. Perintah ini meminta password baru dua kali; nama alias harus `rutinku`:
+
+   ```powershell
+   & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -export -name rutinku -inkey "$HOME\kunci-rutinku\kunci.pem" -in "$HOME\kunci-rutinku\sertifikat.pem" -out "$HOME\kunci-rutinku\rutinku.p12"
+   ```
+   ```powershell
+   Remove-Item "$HOME\kunci-rutinku\kunci.pem"
+   ```
+3. Isi GitHub Secrets (perintah kedua meminta password dari langkah 2):
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\kunci-rutinku\rutinku.p12")) | gh secret set RUTINKU_KEYSTORE_BASE64 -R Hengkylin/Rutinku
+   ```
+   ```powershell
+   gh secret set RUTINKU_KEYSTORE_PASSWORD -R Hengkylin/Rutinku
+   ```
+4. **Cadangkan** `rutinku.p12` dan password-nya di dua tempat selain laptop ini, mis. pengelola password dan flashdisk. Isi Secrets tidak bisa dibaca kembali dari GitHub. Jika kunci hilang, semua pengguna harus menghapus lalu memasang ulang aplikasi. Jangan pernah memasukkannya ke Git.
+5. Cocokkan: sidik jari dari perintah berikut harus sama dengan **Tanda tangan APK** di ringkasan run GitHub Actions berikutnya (penulisannya beda: tanpa titik dua dan huruf kecil).
+
+   ```powershell
+   & "C:\Program Files\Git\usr\bin\openssl.exe" x509 -in "$HOME\kunci-rutinku\sertifikat.pem" -noout -fingerprint -sha256
+   ```
+
+**Akibat bagi yang sudah memasang APK lama** (`v1.3.1` ke bawah dan `dev-latest` sebelum kunci ini): APK baru **ditolak** Android satu kali ini, karena kuncinya berganti. Langkahnya:
+
+1. Buka **Cloud Sync**, tekan **Backup Data Lokal ke Cloud**, dan tunggu pesan berhasil.
+2. Hapus RutinKu, pasang APK baru dari halaman **Releases**, lalu login. Rutinitas, riwayat, mood, dan pengingat kembali dari cloud.
+3. Yang tidak kembali: foto momen (hanya tersimpan di HP), pilihan tema, dan log.
+
+Setelah itu semua versi berikutnya bisa dipasang langsung di atasnya, dan data tidak tersentuh.
 
 ### CI/CD otomatis (GitHub Actions)
 
@@ -217,7 +269,7 @@ Workflow `.github/workflows/flutter-ci.yml` berjalan otomatis di GitHub:
 |---|---|---|
 | Push / Pull Request ke `main`, `v1.0`, `v1.0_dev`, `v1.1` | `flutter analyze` → `flutter test` → `flutter build apk --release` | Status ✅/❌ di tab **Actions**, tabel ringkasan **Total / Passed / Failed** di halaman run; APK di bagian **Artifacts** (14 hari) |
 | Push ke `v1.0_dev` dan semua tes hijau | Semua langkah di atas + **Deploy Live** | Pre-release **`dev-latest`** di halaman **Releases** otomatis diganti APK terbaru (`RutinKu-dev-latest.apk`) untuk diuji tester |
-| Push tag versi, mis. `v1.0.0-rc.2` | Semua langkah di atas + membuat **GitHub Release** | `RutinKu-v1.0.0-rc.2.apk` terlampir di halaman **Releases** (tag berisi `-` ditandai *pre-release*) |
+| Push tag versi, mis. `v1.0.0-rc.2` | Semua langkah di atas + membuat **GitHub Release** | `RutinKu-v1.0.0-rc.2.apk` terlampir di halaman **Releases** (tag berisi `-` ditandai *pre-release*). Rilis tanpa `-` ditawarkan ke pengguna sebagai update di dalam aplikasi |
 
 **Jika ada unit test yang gagal:** job *Analyze & Test* merah, daftar tes yang gagal tampil di ringkasan run, dan job **Build APK** serta **Deploy Live** tidak dijalankan (*skipped*). Akibatnya APK di `dev-latest` tetap versi terakhir yang lolos tes, sehingga tester tidak pernah menerima build yang rusak.
 
@@ -232,13 +284,16 @@ Workflow `.github/workflows/flutter-ci.yml` berjalan otomatis di GitHub:
 Merilis versi baru:
 
 ```bash
-# 1. Naikkan versi di rutinku_flutter/pubspec.yaml (mis. 1.0.0-rc.2+4), commit & push
+# 1. Naikkan versi di rutinku_flutter/pubspec.yaml (mis. 1.0.0-rc.2+4), commit & push.
+#    Nama tag harus sama dengan versi itu (tanpa "+4"); jika berbeda, CI gagal.
 git tag v1.0.0-rc.2
 git push origin v1.0.0-rc.2
 ```
 
 > Versi Flutter di CI dikunci lewat `FLUTTER_VERSION` di workflow (saat ini `3.47.5`). Jika Flutter di laptop di-upgrade, ubah nilai ini juga.
-> APK dari CI ditandatangani *debug key* milik runner GitHub (berbeda dengan laptop), sehingga tidak bisa meng-update APK yang di-build di laptop — uninstall dulu jika berganti sumber APK.
+> **Catatan rilis dibaca pengguna** di lembar update. Setelah rilis terbit, sunting catatannya di GitHub dengan bahasa sehari-hari; tautan dan nama akun dibuang otomatis oleh aplikasi.
+> APK hasil build di laptop dan APK dari CI berbeda kunci, jadi tidak bisa saling menimpa: uninstall dulu jika berganti sumber APK.
+> Langkah uji update di HP: [docs/Uji_Update_Aplikasi.md](docs/Uji_Update_Aplikasi.md).
 
 ---
 
@@ -267,9 +322,12 @@ Aplikasi mencatat kejadian penting ke **logcat** dan ke **file di perangkat**, t
 | Error Kotlin incremental cache | Pastikan `kotlin.incremental=false` ada di `android/gradle.properties`, lalu `flutter clean && flutter pub get`. |
 | Notifikasi tidak muncul | Aktifkan izin notifikasi & alarm presisi untuk RutinKu di pengaturan perangkat. Cek **Log Aplikasi**: harus ada baris `Pengingat #… dijadwalkan`; jika ada `Gagal menjadwalkan pengingat`, error-nya tercatat di baris berikutnya. |
 | Penguji melaporkan masalah yang tidak bisa direproduksi | Minta penguji membuka **Milikku → Log Aplikasi**, tekan **salin**, lalu kirim isinya. Cocokkan versi pada baris `===== Aplikasi dimulai …`. |
-| Email reset password berisi link, bukan kode 6 digit | Template **Reset password** di Supabase belum diganti/disimpan. Ikuti [bagian 5](#5-catatan-konfigurasi-khusus-android) poin 5, lalu minta kode baru. |
+| Email reset password berisi link, bukan kode 6 digit | Template **Reset password** di Supabase belum diganti/disimpan. Ikuti [bagian 5](#5-catatan-konfigurasi-khusus-android) poin 6, lalu minta kode baru. |
 | Kode ditolak: *"Kode salah atau sudah kedaluwarsa"* | Pakai kode dari **email terbaru** (meminta kode baru membatalkan kode lama), masukkan sebelum kedaluwarsa, atau tekan **Kirim ulang kode**. |
 | *"email rate limit exceeded"* / *"you can only request this after N seconds"* | Batas layanan email bawaan Supabase (2 email/jam). Tunggu, atau pasang SMTP sendiri. |
 | Link verifikasi pendaftaran membuka browser, bukan aplikasi | Pastikan **Site URL** di Supabase berisi `io.supabase.rutinku://login-callback/`. |
 | SnackBar merah *"Link dari email tidak valid…"* setelah link verifikasi dibuka | Link sudah kedaluwarsa atau sudah dipakai (atau dipindai sistem keamanan email lebih dulu). Login saja jika akun sudah terverifikasi, atau daftar/minta email verifikasi baru. |
+| Update ditolak: *"Tanda tangan update ini berbeda…"* atau Android menampilkan *"App not installed"* | APK yang terpasang memakai kunci lain. Ikuti [bagian 7](#7-build-apk-release-candidate), "Akibat bagi yang sudah memasang APK lama". |
+| Lembar update tidak muncul | Pengecekan otomatis paling sering tiap 12 jam, dan "Nanti" menunda 3 hari. Buka **Milikku → Update Aplikasi** untuk mengecek sekarang; `dev-latest` dan tag berisi `-` memang tidak ditawarkan. |
+| Tag `v*` gagal di *Cocokkan tag* atau *Siapkan kunci* | Samakan tag dengan `version` di `pubspec.yaml`, atau isi Secrets kunci rilis. |
 | Kamera tidak terbuka pada emulator | Pastikan konfigurasi kamera emulator Android disetel ke *VirtualizedScene* atau *Webcam0*, serta izin kamera diizinkan. |
