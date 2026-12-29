@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +9,16 @@ import '../services/analytics_service.dart';
 import '../services/notification_service.dart';
 import '../services/onboarding_store.dart';
 import '../theme/app_palette.dart';
+import '../theme/app_theme.dart';
 import '../utils/date_id.dart';
 import '../widgets/blocks/block_calendar.dart';
 import '../widgets/blocks/block_check_button.dart';
 import '../widgets/blocks/block_geometry.dart' show reduceMotion;
 import '../widgets/calendar_sheet.dart';
 import '../widgets/default_reminder_picker.dart';
+import '../widgets/guide_motion.dart';
 import '../widgets/habit_card.dart';
+import '../widgets/missed_days_chart.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/theme_mode_picker.dart';
 
@@ -44,6 +48,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   final _pages = PageController();
   int _page = 0;
+
+  /// Halaman terjauh yang sudah dibuka. Isi halaman baru beranimasi saat
+  /// halamannya tiba, bukan saat baru mengintip dari tepi layar, dan tidak
+  /// diulang saat pengguna kembali.
+  int _furthest = 0;
   bool _finishing = false;
   bool _askedPermission = false;
 
@@ -125,12 +134,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   Expanded(
                     child: PageView(
                       controller: _pages,
-                      onPageChanged: (page) => setState(() => _page = page),
+                      onPageChanged: (page) => setState(() {
+                        _page = page;
+                        _furthest = math.max(_furthest, page);
+                      }),
                       children: [
                         const _BlockDemoPage(),
-                        const _CardDemoPage(),
-                        const _InsightPage(),
+                        _CardDemoPage(play: _furthest >= 1),
+                        _InsightPage(play: _furthest >= 2),
                         _PreferencesPage(
+                          play: _furthest >= 3,
                           loadStatus: _notifications.permissionStatus,
                           askPermission: _askPermission,
                         ),
@@ -151,7 +164,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         padding: const EdgeInsets.fromLTRB(20, 8, 8, 4),
         child: Row(
           children: [
-            Expanded(child: _Steps(current: _page, total: _pageCount)),
+            Expanded(
+              child: _Steps(
+                pages: _pages,
+                current: _page,
+                total: _pageCount,
+              ),
+            ),
             const SizedBox(width: 12),
             // Tetap memakai tempatnya di halaman terakhir, supaya penanda
             // langkah tidak melebar tiba-tiba.
@@ -172,20 +191,46 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _buildBottomBar(bool isLast) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-        child: Row(
-          children: [
-            if (_page > 0) ...[
-              Expanded(
-                child: OutlinedButton(
-                  key: const Key('onboarding_back'),
-                  onPressed: () => _goTo(_page - 1),
-                  child: const Text('Kembali', textAlign: TextAlign.center),
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 12.0;
+            // "Kembali" sepertiga lebar. Tombolnya bergeser masuk dari kiri,
+            // jadi "Lanjut" tidak menciut tiba-tiba di bawah jari.
+            final back = (constraints.maxWidth - gap) / 3 + gap;
+            return TweenAnimationBuilder<double>(
+              tween: Tween(end: _page > 0 ? 1 : 0),
+              duration: Duration(
+                milliseconds: reduceMotion(context) ? 0 : 280,
               ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              flex: 2,
+              curve: Curves.easeOutCubic,
+              builder: (context, shown, next) => Row(
+                children: [
+                  if (shown > 0)
+                    ClipRect(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        widthFactor: shown,
+                        child: Container(
+                          width: back,
+                          padding: const EdgeInsets.only(right: gap),
+                          child: OutlinedButton(
+                            key: const Key('onboarding_back'),
+                            onPressed: () {
+                              if (_page > 0) _goTo(_page - 1);
+                            },
+                            // Mengecil saat huruf sistem besar, bukan
+                            // terpotong di tengah kata.
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Kembali'),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  Expanded(child: next!),
+                ],
+              ),
               child: ElevatedButton(
                 key: const Key('onboarding_next'),
                 onPressed: _advance,
@@ -198,16 +243,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   textAlign: TextAlign.center,
                 ),
               ),
-            ),
-          ],
+            );
+          },
         ),
       );
 }
 
-/// Penanda langkah: satu petak per halaman.
+/// Penanda langkah: satu petak per halaman, terisi mengikuti geseran halaman.
 class _Steps extends StatelessWidget {
-  const _Steps({required this.current, required this.total});
+  const _Steps({
+    required this.pages,
+    required this.current,
+    required this.total,
+  });
 
+  final PageController pages;
   final int current;
   final int total;
 
@@ -218,29 +268,48 @@ class _Steps extends StatelessWidget {
       container: true,
       liveRegion: true,
       label: 'Langkah ${current + 1} dari $total',
-      child: Row(
-        children: [
-          for (var i = 0; i < total; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            Expanded(
-              child: Container(
-                height: 6,
-                decoration: BoxDecoration(
-                  color: i <= current ? p.primary : p.blockEmpty,
-                  borderRadius: BorderRadius.circular(3),
+      child: AnimatedBuilder(
+        animation: pages,
+        builder: (context, _) {
+          // Sebelum tata letak pertama, posisi halaman belum ada.
+          final ready = pages.hasClients && pages.position.haveDimensions;
+          final position = ready ? pages.page! : current.toDouble();
+          return Row(
+            children: [
+              for (var i = 0; i < total; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Container(
+                    height: 6,
+                    clipBehavior: Clip.antiAlias,
+                    alignment: Alignment.centerLeft,
+                    decoration: BoxDecoration(
+                      color: p.blockEmpty,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                    child: FractionallySizedBox(
+                      widthFactor: (position - i + 1).clamp(0.0, 1.0),
+                      heightFactor: 1,
+                      child: ColoredBox(color: p.primary),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
-        ],
+              ],
+            ],
+          );
+        },
       ),
     );
   }
 }
 
 /// Kerangka satu halaman. Bisa digulir, jadi tetap terbaca di HP mendatar dan
-/// dengan huruf sistem besar.
-class _GuidePage extends StatelessWidget {
+/// dengan huruf sistem besar. Judul dan pesannya langsung terbaca; hanya isinya
+/// yang beranimasi.
+///
+/// Halaman yang sudah dibuka tetap hidup, jadi hasil percobaan tidak hilang dan
+/// animasinya tidak diulang saat pengguna kembali.
+class _GuidePage extends StatefulWidget {
   const _GuidePage({
     required this.title,
     required this.message,
@@ -252,7 +321,17 @@ class _GuidePage extends StatelessWidget {
   final List<Widget> children;
 
   @override
+  State<_GuidePage> createState() => _GuidePageState();
+}
+
+class _GuidePageState extends State<_GuidePage>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final text = Theme.of(context).textTheme;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -261,12 +340,12 @@ class _GuidePage extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(title, style: text.headlineLarge),
+            child: Text(widget.title, style: text.headlineLarge),
           ),
           const SizedBox(height: 8),
-          Text(message, style: text.bodyMedium),
+          Text(widget.message, style: text.bodyMedium),
           const SizedBox(height: 20),
-          ...children,
+          ...widget.children,
         ],
       ),
     );
@@ -281,8 +360,7 @@ class _BlockDemoPage extends ConsumerStatefulWidget {
   ConsumerState<_BlockDemoPage> createState() => _BlockDemoPageState();
 }
 
-class _BlockDemoPageState extends ConsumerState<_BlockDemoPage>
-    with AutomaticKeepAliveClientMixin {
+class _BlockDemoPageState extends ConsumerState<_BlockDemoPage> {
   static const _target = 4;
 
   /// Rutinitas selesai pada 27 hari sebelumnya di papan contoh.
@@ -294,14 +372,11 @@ class _BlockDemoPageState extends ConsumerState<_BlockDemoPage>
   ];
 
   bool _done = false;
+  bool _tried = false;
   DateTime? _picked;
 
   @override
-  bool get wantKeepAlive => true;
-
-  @override
   Widget build(BuildContext context) {
-    super.build(context);
     final text = Theme.of(context).textTheme;
     final today = ref.watch(todayProvider);
     final done = _done ? _target : _target - 1;
@@ -320,56 +395,68 @@ class _BlockDemoPageState extends ConsumerState<_BlockDemoPage>
       message: 'Setiap rutinitas yang selesai menaikkan balok hari itu. Coba '
           'tekan tombol di bawah.',
       children: [
-        CalendarSheet(
-          title: 'Contoh',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$done dari $_target',
-                key: const Key('onboarding_demo_progress'),
-                style: text.displaySmall,
-              ),
-              SizedBox(
-                height: 190,
-                child: BlockCalendar(
-                  days: days,
-                  selected: _picked ?? today,
-                  onSelected: (date) => setState(() => _picked = date),
+        SheetDrop(
+          child: CalendarSheet(
+            title: 'Contoh',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SwapText(
+                  '$done dari $_target',
+                  key: const Key('onboarding_demo_progress'),
+                  style: text.displaySmall,
+                  announce: false,
                 ),
-              ),
-              const SizedBox(height: 16),
-              const Divider(),
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Row(
-                  children: [
-                    const Icon(Icons.water_drop_outlined),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Text('Minum air', style: text.titleMedium),
-                    ),
-                    BlockCheckButton(
-                      tapKey: const Key('onboarding_demo_check'),
-                      done: _done,
-                      label: _done
-                          ? 'Batalkan selesai contoh "Minum air"'
-                          : 'Tandai contoh "Minum air" selesai',
-                      onPressed: () => setState(() {
-                        _done = !_done;
-                        _picked = null;
-                      }),
-                    ),
-                  ],
+                SizedBox(
+                  height: 190,
+                  child: BlockCalendar(
+                    demo: true,
+                    days: days,
+                    selected: _picked ?? today,
+                    onSelected: (date) => setState(() => _picked = date),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 16),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.water_drop_outlined),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text('Minum air', style: text.titleMedium),
+                      ),
+                      TapHint(
+                        key: const Key('onboarding_hint_check'),
+                        play: !_tried,
+                        // Setelah papan baloknya selesai tumbuh.
+                        delay: 1700,
+                        inset: BlockCheckButton.faceInset,
+                        child: BlockCheckButton(
+                          tapKey: const Key('onboarding_demo_check'),
+                          done: _done,
+                          label: _done
+                              ? 'Batalkan selesai contoh "Minum air"'
+                              : 'Tandai contoh "Minum air" selesai',
+                          onPressed: () => setState(() {
+                            _tried = true;
+                            _done = !_done;
+                            _picked = null;
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
-        Semantics(
-          liveRegion: true,
-          child: Text(
+        AppearIn(
+          order: 5,
+          child: SwapText(
             _done
                 ? 'Balok hari ini penuh dan berwarna toska: semua rutinitas '
                     'selesai.'
@@ -387,25 +474,38 @@ class _BlockDemoPageState extends ConsumerState<_BlockDemoPage>
 /// menu baru muncul setelah kartunya diketuk, supaya letaknya diingat dari
 /// mencoba, bukan dari membaca.
 class _CardDemoPage extends StatefulWidget {
-  const _CardDemoPage();
+  const _CardDemoPage({required this.play});
+
+  final bool play;
 
   @override
   State<_CardDemoPage> createState() => _CardDemoPageState();
 }
 
-class _CardDemoPageState extends State<_CardDemoPage>
-    with AutomaticKeepAliveClientMixin {
+class _CardDemoPageState extends State<_CardDemoPage> {
   static const _target = 8;
 
   final _menuKey = GlobalKey();
   int _glasses = 6;
   bool _menuOpen = false;
+  bool _triedButton = false;
+  bool _triedCard = false;
 
-  @override
-  bool get wantKeepAlive => true;
+  void _drinkMore() => setState(() {
+        _triedButton = true;
+        _glasses++;
+      });
+
+  void _drinkLess() => setState(() {
+        _triedButton = true;
+        _glasses--;
+      });
 
   void _toggleMenu() {
-    setState(() => _menuOpen = !_menuOpen);
+    setState(() {
+      _triedCard = true;
+      _menuOpen = !_menuOpen;
+    });
     if (!_menuOpen) return;
     // Di HP kecil menunya muncul di bawah tepi layar.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -423,118 +523,192 @@ class _CardDemoPageState extends State<_CardDemoPage>
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final text = Theme.of(context).textTheme;
     final done = _glasses >= _target;
-    void drinkLess() => setState(() => _glasses--);
 
     return _GuidePage(
       title: 'Tombolnya mencatat, kartunya membuka menu',
       message: 'Coba dua-duanya di contoh ini.',
       children: [
-        HabitCardFrame(
-          key: const Key('onboarding_demo_card'),
-          icon: Icons.water_drop_outlined,
-          title: 'Contoh: minum air',
-          details: [
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                '$_glasses dari $_target gelas',
-                key: const Key('onboarding_demo_glasses'),
-                style: text.bodySmall,
-              ),
-            ),
-          ],
-          progress: _glasses / _target,
-          onTap: _toggleMenu,
-          button: BlockCheckButton(
-            tapKey: const Key('onboarding_demo_add'),
-            done: done,
-            icon: Icons.add,
-            label: done ? 'Kurangi contoh satu gelas' : 'Tambah contoh satu gelas',
-            hint: done ? null : 'Tekan lama untuk mengurangi',
-            onPressed: done ? drinkLess : () => setState(() => _glasses++),
-            onLongPress: _glasses > 0 ? drinkLess : null,
+        AppearIn(
+          play: widget.play,
+          // Petunjuk mengetuk kartu menunggu tombolnya dicoba dulu.
+          child: TapHint(
+            key: const Key('onboarding_hint_card'),
+            play: _triedButton && !_triedCard,
+            delay: 700,
+            radius: AppRadius.card,
+            child: _buildCard(text, done),
           ),
         ),
         const SizedBox(height: 14),
-        Text(
-          done
-              ? 'Target tercapai. Salah tekan? Ketuk centangnya.'
-              : 'Tekan + setiap minum satu gelas, tekan lama untuk mengurangi.',
-          key: const Key('onboarding_demo_card_hint'),
-          style: text.titleSmall,
+        AppearIn(
+          order: 1,
+          play: widget.play,
+          child: SwapText(
+            done
+                ? 'Target tercapai. Salah tekan? Ketuk centangnya.'
+                : 'Tekan + setiap minum satu gelas, tekan lama untuk '
+                    'mengurangi.',
+            key: const Key('onboarding_demo_card_hint'),
+            style: text.titleSmall,
+            announce: false,
+          ),
         ),
         const SizedBox(height: 24),
         if (!_menuOpen)
-          Text('Sekarang ketuk kartunya.', style: text.bodyMedium)
+          AppearIn(
+            order: 2,
+            play: widget.play,
+            child: Text('Sekarang ketuk kartunya.', style: text.bodyMedium),
+          )
         else
           Column(
             key: _menuKey,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: const [
-              SectionTitle('Isi menunya'),
+              AppearIn(child: SectionTitle('Isi menunya')),
               SizedBox(height: 14),
-              _Feature(
-                icon: Icons.camera_alt_outlined,
-                title: 'Abadikan momen',
-                message: 'Satu foto per hari, tersimpan di HP ini.',
+              AppearIn(
+                order: 1,
+                child: _Feature(
+                  icon: Icons.camera_alt_outlined,
+                  title: 'Abadikan momen',
+                  message: 'Satu foto per hari, tersimpan di HP ini.',
+                ),
               ),
-              _Feature(
-                icon: Icons.rate_review_outlined,
-                title: 'Refleksi dan libur',
-                message: 'Hari yang diliburkan tidak memutus hari beruntun.',
+              AppearIn(
+                order: 2,
+                child: _Feature(
+                  icon: Icons.rate_review_outlined,
+                  title: 'Refleksi dan libur',
+                  message: 'Hari yang diliburkan tidak memutus hari beruntun.',
+                ),
               ),
-              _Feature(
-                icon: Icons.edit_outlined,
-                title: 'Edit',
-                message: 'Atur target, jam pengingat, dan harinya, misalnya '
-                    'Senin, Rabu, Jumat.',
+              AppearIn(
+                order: 3,
+                child: _Feature(
+                  icon: Icons.edit_outlined,
+                  title: 'Edit',
+                  message: 'Atur target, jam pengingat, dan harinya, misalnya '
+                      'Senin, Rabu, Jumat.',
+                ),
               ),
             ],
           ),
       ],
     );
   }
+
+  Widget _buildCard(TextTheme text, bool done) =>
+      TweenAnimationBuilder<double>(
+        tween: Tween(end: _glasses / _target),
+        duration: Duration(milliseconds: reduceMotion(context) ? 0 : 320),
+        curve: Curves.easeOutCubic,
+        builder: (context, progress, _) => HabitCardFrame(
+          key: const Key('onboarding_demo_card'),
+          icon: Icons.water_drop_outlined,
+          title: 'Contoh: minum air',
+          details: [
+            SwapText(
+              '$_glasses dari $_target gelas',
+              key: const Key('onboarding_demo_glasses'),
+              style: text.bodySmall,
+            ),
+          ],
+          progress: progress,
+          onTap: _toggleMenu,
+          button: TapHint(
+            key: const Key('onboarding_hint_add'),
+            play: widget.play && !_triedButton,
+            delay: 900,
+            inset: BlockCheckButton.faceInset,
+            child: BlockCheckButton(
+              tapKey: const Key('onboarding_demo_add'),
+              done: done,
+              icon: Icons.add,
+              label:
+                  done ? 'Kurangi contoh satu gelas' : 'Tambah contoh satu gelas',
+              hint: done ? null : 'Tekan lama untuk mengurangi',
+              onPressed: done ? _drinkLess : _drinkMore,
+              onLongPress: _glasses > 0 ? _drinkLess : null,
+            ),
+          ),
+        ),
+      );
 }
 
-/// Satu-satunya halaman berupa daftar. Ikonnya sama dengan ikon tab dan tombol
-/// yang dijelaskan, supaya dikenali lagi di Beranda.
+/// Pola yang tumbuh dari catatan contoh, lalu tempat menemukannya di aplikasi.
+/// Ikon daftarnya sama dengan ikon tab dan tombol yang dijelaskan, supaya
+/// dikenali lagi di Beranda.
 class _InsightPage extends StatelessWidget {
-  const _InsightPage();
+  const _InsightPage({required this.play});
+
+  final bool play;
+
+  /// Contoh jadwal terlewat, Senin sampai Minggu, dalam 28 hari.
+  static const _missed = [1, 0, 1, 0, 4, 1, 2];
+
+  static const _features = [
+    _Feature(
+      icon: Icons.calendar_month_outlined,
+      title: 'Kalender',
+      message: 'Hasil setiap tanggal. Ketuk harinya untuk melengkapi '
+          'yang terlewat dicatat.',
+    ),
+    _Feature(
+      icon: Icons.bar_chart_rounded,
+      title: 'Analitik',
+      message: 'Rutinitas paling konsisten, hari yang sering terlewat, '
+          'dan perbandingan dengan minggu lalu.',
+    ),
+    _Feature(
+      icon: Icons.forum_outlined,
+      title: 'Asisten',
+      message: 'Rangkuman dan saran dari catatanmu, dihitung di HP '
+          'tanpa internet.',
+    ),
+    _Feature(
+      icon: Icons.cloud_sync_outlined,
+      title: 'Cloud Sync',
+      message: 'Rutinitas dan riwayatnya tersimpan otomatis ke akunmu.',
+    ),
+  ];
 
   @override
-  Widget build(BuildContext context) => const _GuidePage(
-        title: 'Lihat polanya',
-        message: 'Catatanmu bisa dibaca kembali, dan ikut pindah saat kamu ganti '
-            'HP.',
-        children: [
-          _Feature(
-            icon: Icons.calendar_month_outlined,
-            title: 'Kalender',
-            message: 'Hasil setiap tanggal. Ketuk harinya untuk melengkapi '
-                'yang terlewat dicatat.',
+  Widget build(BuildContext context) {
+    final still = reduceMotion(context);
+    return _GuidePage(
+      title: 'Lihat polanya',
+      message: 'Catatanmu bisa dibaca kembali, dan ikut pindah saat kamu ganti '
+          'HP.',
+      children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: still ? 1 : 0, end: still || play ? 1 : 0),
+          duration: const Duration(milliseconds: 1200),
+          builder: (context, growth, _) => MissedDaysChart(
+            key: const Key('onboarding_demo_chart'),
+            missed: _missed,
+            barHeight: 64,
+            growth: growth,
           ),
-          _Feature(
-            icon: Icons.bar_chart_rounded,
-            title: 'Analitik',
-            message: 'Rutinitas paling konsisten, hari yang sering terlewat, '
-                'dan perbandingan dengan minggu lalu.',
+        ),
+        const SizedBox(height: 14),
+        // Kesimpulannya menunggu batangnya selesai dibandingkan.
+        AppearIn(
+          order: 13,
+          play: play,
+          child: Text(
+            'Contoh: Jumat paling sering terlewat, 4 dari 4 kali.',
+            style: Theme.of(context).textTheme.titleSmall,
           ),
-          _Feature(
-            icon: Icons.forum_outlined,
-            title: 'Asisten',
-            message: 'Rangkuman dan saran dari catatanmu, dihitung di HP '
-                'tanpa internet.',
-          ),
-          _Feature(
-            icon: Icons.cloud_sync_outlined,
-            title: 'Cloud Sync',
-            message: 'Rutinitas dan riwayatnya tersimpan otomatis ke akunmu.',
-          ),
-        ],
-      );
+        ),
+        const SizedBox(height: 24),
+        for (final (i, feature) in _features.indexed)
+          AppearIn(order: i + 1, play: play, child: feature),
+      ],
+    );
+  }
 }
 
 class _Feature extends StatelessWidget {
@@ -579,36 +753,53 @@ class _Feature extends StatelessWidget {
 /// Preferensi awal: tema, izin notifikasi, dan jam pengingat bawaan.
 class _PreferencesPage extends StatelessWidget {
   const _PreferencesPage({
+    required this.play,
     required this.loadStatus,
     required this.askPermission,
   });
 
+  final bool play;
   final Future<bool?> Function() loadStatus;
   final Future<bool?> Function() askPermission;
+
+  Widget _section(int order, List<Widget> children) => AppearIn(
+        order: order,
+        play: play,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) => _GuidePage(
         title: 'Atur sesuai kebiasaanmu',
         message: 'Semuanya bisa diganti lagi nanti di Milikku.',
         children: [
-          const SectionTitle('Tema'),
-          const SizedBox(height: 10),
-          const ThemeModePicker(key: Key('onboarding_theme_picker')),
-          const SizedBox(height: 24),
-          const SectionTitle(
-            'Notifikasi',
-            detail: 'Dipakai hanya untuk pengingat rutinitas.',
-          ),
-          const SizedBox(height: 10),
-          _PermissionStatus(load: loadStatus, ask: askPermission),
-          const SizedBox(height: 24),
-          const SectionTitle(
-            'Jam pengingat untuk rutinitas baru',
-            detail: 'Terisi otomatis saat menambah rutinitas, dan bisa diganti '
-                'satu per satu.',
-          ),
-          const SizedBox(height: 8),
-          const DefaultReminderPicker(),
+          _section(0, const [
+            SectionTitle('Tema'),
+            SizedBox(height: 10),
+            ThemeModePicker(key: Key('onboarding_theme_picker')),
+            SizedBox(height: 24),
+          ]),
+          _section(1, [
+            const SectionTitle(
+              'Notifikasi',
+              detail: 'Dipakai hanya untuk pengingat rutinitas.',
+            ),
+            const SizedBox(height: 10),
+            _PermissionStatus(load: loadStatus, ask: askPermission),
+            const SizedBox(height: 24),
+          ]),
+          _section(2, const [
+            SectionTitle(
+              'Jam pengingat untuk rutinitas baru',
+              detail: 'Terisi otomatis saat menambah rutinitas, dan bisa '
+                  'diganti satu per satu.',
+            ),
+            SizedBox(height: 8),
+            DefaultReminderPicker(),
+          ]),
         ],
       );
 }
@@ -623,8 +814,7 @@ class _PermissionStatus extends StatefulWidget {
   State<_PermissionStatus> createState() => _PermissionStatusState();
 }
 
-class _PermissionStatusState extends State<_PermissionStatus>
-    with AutomaticKeepAliveClientMixin {
+class _PermissionStatusState extends State<_PermissionStatus> {
   /// Izin bisa dinyalakan di Pengaturan HP selama panduan terbuka.
   late final AppLifecycleListener _lifecycle;
 
@@ -632,8 +822,8 @@ class _PermissionStatusState extends State<_PermissionStatus>
   bool _asked = false;
   bool _asking = false;
 
-  @override
-  bool get wantKeepAlive => true;
+  /// Izinnya baru saja menyala di depan pengguna, bukan sudah dari awal.
+  bool _justGranted = false;
 
   @override
   void initState() {
@@ -650,7 +840,12 @@ class _PermissionStatusState extends State<_PermissionStatus>
 
   Future<void> _refresh() async {
     final granted = await widget.load();
-    if (mounted && !_asking) setState(() => _granted = granted);
+    if (mounted && !_asking) setState(() => _setGranted(granted));
+  }
+
+  void _setGranted(bool? granted) {
+    if (_granted == false && granted == true) _justGranted = true;
+    _granted = granted;
   }
 
   Future<void> _ask() async {
@@ -660,22 +855,31 @@ class _PermissionStatusState extends State<_PermissionStatus>
     setState(() {
       _asking = false;
       _asked = true;
-      _granted = granted;
+      _setGranted(granted);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final p = AppPalette.of(context);
     if (_granted == true) {
-      return Row(
+      // Setinggi tombol yang digantikannya, supaya isi di bawahnya diam.
+      return ConstrainedBox(
         key: const Key('onboarding_permission_granted'),
-        children: [
-          Icon(Icons.check_circle_outline, color: p.success),
-          const SizedBox(width: 10),
-          const Expanded(child: Text('Notifikasi sudah diizinkan.')),
-        ],
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            BellSwing(
+              play: _justGranted,
+              child: Icon(
+                Icons.notifications_active_outlined,
+                color: p.success,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Notifikasi sudah diizinkan.')),
+          ],
+        ),
       );
     }
     return Column(

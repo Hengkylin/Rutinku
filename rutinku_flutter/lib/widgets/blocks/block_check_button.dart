@@ -46,14 +46,23 @@ class BlockCheckButton extends StatefulWidget {
   /// Area sentuh (dp).
   static const double tapSize = 56;
 
+  static const double _face = 42;
+  static const double _thickness = 6;
+
+  /// Jarak dari tepi area sentuh ke balok yang terlihat.
+  static const EdgeInsets faceInset = EdgeInsets.symmetric(
+    horizontal: (tapSize - _face) / 2,
+    vertical: (tapSize - _face - _thickness) / 2,
+  );
+
   @override
   State<BlockCheckButton> createState() => _BlockCheckButtonState();
 }
 
 class _BlockCheckButtonState extends State<BlockCheckButton>
     with SingleTickerProviderStateMixin {
-  static const double _face = 42;
-  static const double _thickness = 6;
+  static const double _face = BlockCheckButton._face;
+  static const double _thickness = BlockCheckButton._thickness;
 
   late final AnimationController _flip = AnimationController(
     vsync: this,
