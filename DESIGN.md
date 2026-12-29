@@ -57,6 +57,17 @@ Setiap gerakan menjawab satu pertanyaan, berhenti sendiri, dan mati jika "Kurang
 
 Tidak ada animasi yang berulang tanpa henti.
 
+Panduan awal bergerak lebih banyak daripada layar harian, karena hanya dilihat sekali. Judulnya selalu langsung terbaca; isinya bergerak saat halamannya tiba dan tidak diulang saat pengguna kembali.
+
+| Gerak di panduan | Untuk apa |
+|---|---|
+| Lembar kalender jatuh dari cincinnya, papan berputar ke tempatnya | Memperkenalkan bentuk dari logo, dan bahwa papannya benda yang bisa diputar |
+| Gelombang balok dari hari ini saat harinya penuh | Menandai hasil percobaan pertama; baloknya melompat, tingginya tidak berubah karena tinggi adalah data |
+| Garis melebar dua kali dari tombol atau kartu | Menunjukkan apa yang bisa dicoba, hilang begitu dicoba |
+| Batang hari terlewat tumbuh, lalu yang tertinggi berganti warna | Memperlihatkan bagaimana pola terbaca sebelum menyebut kesimpulannya |
+| Penanda langkah terisi mengikuti geseran halaman | Menunjukkan posisi dan arah |
+| Lonceng berayun sekali | Tanda izin notifikasi baru saja menyala |
+
 ## Kata-kata
 
 * Bahasa Indonesia sehari-hari, kalimat pendek, menyebut angka dari data pengguna.
@@ -72,6 +83,6 @@ Tidak ada animasi yang berulang tanpa henti.
 * **Kartu dipakai untuk rutinitas** karena masing-masing punya aksi sendiri; pengaturan dan daftar pertanyaan memakai baris dalam satu panel.
 * **Kalender bulan dibuat sendiri** (`MonthGrid`) menggantikan `table_calendar`: setiap tanggal menjadi tombol yang bisa dicapai keyboard dan dibacakan beserta hasilnya, dan nama harinya berbahasa Indonesia.
 * **Kartu rutinitas hanya memuat yang dibutuhkan untuk menyelesaikannya.** Foto, refleksi, edit, dan balok 7 hari ada di menu yang terbuka saat kartu diketuk.
-* **Panduan awal paling banyak empat halaman, masing-masing dengan susunan berbeda**, dan selalu bisa dilewati. Halaman 1 dan 2 mengajar dengan dicoba (balok yang naik, kartu yang membuka menu) memakai komponen asli, bukan ilustrasi. Hanya halaman 3 yang berupa daftar, dan ikonnya sama dengan ikon tab supaya dikenali lagi. Halaman 4 berisi pilihan yang langsung berlaku.
+* **Panduan awal paling banyak empat halaman, masing-masing dengan susunan berbeda**, dan selalu bisa dilewati. Halaman 1 dan 2 mengajar dengan dicoba (balok yang naik, kartu yang membuka menu) memakai komponen asli, bukan ilustrasi. Halaman 3 menumbuhkan grafik Analitik dari data contoh, lalu menyebut tempat menemukannya dengan ikon yang sama seperti ikon tab. Halaman 4 berisi pilihan yang langsung berlaku.
 * **Ikon memakai Material bergaris** karena sama dengan ikon sistem Android yang sudah dikenal pengguna. Setiap ikon mewakili isinya (tetes air untuk minum), tidak ada ikon hiasan.
 * **Ungu di atas gelap** hanya karena itu warna kepala kalender di logo. Tidak ada gradasi, cahaya, atau kaca di tema mana pun.

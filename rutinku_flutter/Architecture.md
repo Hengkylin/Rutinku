@@ -142,7 +142,7 @@ flowchart LR
    * **Alur:** izin memasang → unduh ke folder cache (`update/`) → cocokkan ukuran & SHA-256 → `AppUpdater.verify()` membandingkan nama paket, versi, `minSdk`, dan tanda tangan dengan aplikasi terpasang → `PackageInstaller` menampilkan dialog konfirmasi Android. Pengalihan unduhan hanya diikuti ke HTTPS milik GitHub.
    * **Kegagalan:** setiap penyebab adalah satu nilai `UpdateProblem` beserta pesan untuk pengguna. Kegagalan pengecekan otomatis hanya masuk log (`rutinku.update`).
    * **Data:** Android mempertahankan data aplikasi karena `applicationId` dan tanda tangannya sama. Syaratnya, APK rilis memakai satu kunci tetap (`RUTINKU_KEYSTORE_*` di GitHub Secrets) dan nama tag sama dengan versi di `pubspec.yaml`; CI menggagalkan tag yang tidak memenuhi keduanya.
-14. **Panduan Awal & Preferensi:** `OnboardingScreen` muncul sekali per HP sebelum Login atau Beranda (juga setelah update dari versi tanpa panduan) dan bisa dibuka lagi dari **Milikku → Panduan Aplikasi**. Tiga halaman mengenalkan fitur; halaman keempat mengatur tema, izin notifikasi, dan jam pengingat bawaan (`defaultReminderProvider`) yang mengisi form tambah rutinitas. `main()` membaca `OnboardingStore` sebelum layar pertama, dan selama panduan tampil izin notifikasi diminta oleh panduan itu.
+14. **Panduan Awal & Preferensi:** `OnboardingScreen` muncul sekali per HP sebelum Login atau Beranda (juga setelah update dari versi tanpa panduan) dan bisa dibuka lagi dari **Milikku → Panduan Aplikasi**. Tiga halaman mengenalkan fitur; halaman keempat mengatur tema, izin notifikasi, dan jam pengingat bawaan (`defaultReminderProvider`) yang mengisi form tambah rutinitas. `main()` membaca `OnboardingStore` sebelum layar pertama, dan selama panduan tampil izin notifikasi diminta oleh panduan itu. Isi tiap halaman beranimasi sekali saat halamannya tiba (`guide_motion.dart`), dan langsung lengkap bila "Kurangi animasi" aktif di sistem.
 
 ## 6. Entitas & Skema Penyimpanan Data
 
@@ -317,6 +317,8 @@ rutinku_flutter/
 │       ├── blocks/                       # Balok 3D: block_calendar, block_geometry, week_blocks, block_check_button, block_figure
 │       ├── month_grid.dart               # Kalender bulan/minggu di halaman Kalender (tiap tanggal = tombol dengan hasilnya)
 │       ├── calendar_sheet.dart           # CalendarSheet: lembar kalender dari logo (Beranda & panduan)
+│       ├── guide_motion.dart             # Gerak panduan awal: AppearIn, SheetDrop, SwapText, TapHint, BellSwing
+│       ├── missed_days_chart.dart        # Grafik hari yang sering terlewat (Analitik & panduan)
 │       ├── theme_mode_picker.dart        # Pilihan tema (panduan & Milikku)
 │       ├── default_reminder_picker.dart  # Pilihan jam pengingat bawaan (panduan & Pengingat)
 │       ├── page_parts.dart               # AppPanel, judul halaman, StateMessage, ShareBar
@@ -340,8 +342,9 @@ rutinku_flutter/
 ├── android/app/src/main/kotlin/.../AppUpdater.kt  # Izin memasang, pemeriksaan APK, & PackageInstaller
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (639 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (653 Unit & Widget Test)
 │   ├── onboarding_test.dart              # Panduan awal: kapan muncul, navigasi, izin, preferensi, layar kecil
+│   ├── guide_motion_test.dart            # Gerak panduan: kapan main, tidak diulang, berhenti sendiri, kurangi animasi
 │   ├── habit_menu_test.dart              # Kartu ringkas & menu rutinitas, Beranda di layar pendek
 │   ├── support/app_harness.dart          # Pembungkus tes: tema, jam tetap, repository asli tanpa notifikasi
 │   ├── support/update_fakes.dart         # GitHub & sisi Android tiruan untuk test update

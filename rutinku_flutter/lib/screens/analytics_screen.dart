@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +13,7 @@ import '../utils/date_id.dart';
 import '../utils/habit_icon.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/blocks/block_figure.dart';
+import '../widgets/missed_days_chart.dart';
 import '../widgets/month_grid.dart' show ShareBar;
 import '../widgets/page_parts.dart';
 
@@ -427,13 +426,8 @@ class _MissedSection extends StatelessWidget {
   /// Indeks 0 = Senin.
   final List<int> missed;
 
-  static const double _barHeight = 84;
-
   @override
   Widget build(BuildContext context) {
-    final p = AppPalette.of(context);
-    final text = Theme.of(context).textTheme;
-    final most = missed.reduce(math.max);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -443,54 +437,13 @@ class _MissedSection extends StatelessWidget {
               'Libur tidak dihitung.',
         ),
         const SizedBox(height: 14),
-        if (most == 0)
+        if (missed.every((count) => count == 0))
           Text(
             'Tidak ada yang terlewat. Semua jadwal yang sudah lewat selesai.',
-            style: text.bodyMedium,
+            style: Theme.of(context).textTheme.bodyMedium,
           )
         else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var i = 0; i < 7; i++)
-                Expanded(
-                  child: Semantics(
-                    label: '${DateId.days[i]} ${missed[i]} kali terlewat',
-                    excludeSemantics: true,
-                    child: Column(
-                      children: [
-                        Text(
-                          '${missed[i]}',
-                          style: missed[i] == most
-                              ? text.titleSmall
-                              : text.bodySmall,
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          width: 24,
-                          height: math.max(2, _barHeight * missed[i] / most),
-                          decoration: BoxDecoration(
-                            color: missed[i] == most ? p.primary : p.control,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(4),
-                            ),
-                          ),
-                        ),
-                        Divider(color: p.outline, height: 1),
-                        const SizedBox(height: 6),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            DateId.daysShort[i],
-                            style: text.labelMedium,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          MissedDaysChart(missed: missed),
       ],
     );
   }
