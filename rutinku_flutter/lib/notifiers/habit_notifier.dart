@@ -4,6 +4,7 @@ import '../models/habit_model.dart';
 import '../repositories/habit_repository.dart';
 import '../services/app_logger.dart';
 import '../utils/validators.dart';
+import 'update_notifier.dart';
 
 final habitRepositoryProvider = Provider<HabitRepository>((ref) {
   return HabitRepository();
@@ -14,6 +15,23 @@ final habitRepositoryProvider = Provider<HabitRepository>((ref) {
 final reminderResyncProvider = Provider<Future<void> Function()>(
   (ref) => ref.read(habitRepositoryProvider).rescheduleAllReminders,
 );
+
+/// Menyusun ulang pengingat bila aplikasi baru diperbarui atau HP pindah zona
+/// waktu. Dipanggil setiap aplikasi dibuka dan tidak pernah melempar error:
+/// yang gagal dicoba lagi saat aplikasi dibuka berikutnya.
+final reminderRefreshProvider = Provider<Future<void> Function()>((ref) {
+  final log = AppLogger.get('pengingat');
+  return () async {
+    try {
+      final version = await ref.read(appUpdaterProvider).installedVersion();
+      final rebuilt =
+          await ref.read(habitRepositoryProvider).refreshReminders('$version');
+      if (rebuilt) log.info('Semua pengingat disusun ulang untuk $version');
+    } catch (e, s) {
+      log.warning('Gagal menyesuaikan pengingat', e, s);
+    }
+  };
+});
 
 final habitNotifierProvider =
     AsyncNotifierProvider<HabitNotifier, List<HabitModel>>(() {
@@ -272,19 +290,13 @@ class HabitNotifier extends AsyncNotifier<List<HabitModel>> {
       );
 
   // FITUR: Abadikan Momen (Visual Habit Journal)
-  Future<void> saveMomentImage(
-    String id,
-    String imagePath, [
-    DateTime? date,
-  ]) {
-    final targetDate = date ?? DateTime.now();
-    return _changeHabit(
-      id,
-      (habit) => habit.withMomentImage(targetDate, imagePath),
-      () => _repository.saveMomentImage(id, targetDate, imagePath),
-      'Gagal menyimpan foto momen',
-    );
-  }
+  Future<void> saveMomentImage(String id, String imagePath, DateTime date) =>
+      _changeHabit(
+        id,
+        (habit) => habit.withMomentImage(date, imagePath),
+        () => _repository.saveMomentImage(id, date, imagePath),
+        'Gagal menyimpan foto momen',
+      );
 
   // FITUR BARU: Hapus (langsung hilang dari layar, kembali jika gagal)
   Future<void> deleteHabit(String id) => _write(

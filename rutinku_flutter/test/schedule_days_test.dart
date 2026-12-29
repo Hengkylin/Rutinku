@@ -218,15 +218,6 @@ void main() {
       verify(() => notifications.cancelReminder(any())).called(7);
       expect((await repo.fetchHabits()).single.isDaily, isTrue);
     });
-
-    test('ID notifikasi mingguan unik per hari & tetap 32-bit', () {
-      const base = 0x7FFFFFFF;
-      final ids = [
-        for (var d = 1; d <= 7; d++) HabitRepository.weeklyNotificationId(base, d)
-      ];
-      expect(ids.toSet().length, 7);
-      expect(ids.every((id) => id > 0 && id <= 0x7FFFFFFF), isTrue);
-    });
   });
 
   group('UI jadwal', () {

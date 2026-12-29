@@ -158,7 +158,7 @@ Konfigurasi berikut sudah diterapkan di project (tidak perlu diubah manual):
 ## 6. Pengujian Otomatis & Analisis Kode
 
 ```bash
-# Seluruh unit test & widget test (653 test)
+# Seluruh unit test & widget test (670 test)
 flutter test
 
 # Pengujian update dari dalam aplikasi: versi, rilis GitHub, unduhan, izin, lembar update, & konfigurasi tanda tangan

@@ -42,20 +42,30 @@ class HabitRepository {
     return result;
   }
 
-  /// Mengubah HabitModel.id (String) menjadi int untuk ID notifikasi (32-bit positive int)
-  int _notificationIdFromHabitId(String id) {
-    return id.hashCode & 0x7FFFFFFF;
+  /// ID dasar notifikasi (28 bit) sebuah rutinitas: FNV-1a dari [habitId].
+  ///
+  /// Bukan `String.hashCode`, karena Dart tidak menjamin nilainya sama di versi
+  /// berikutnya. Kalau rumus ini diubah, alarm dengan ID lama hanya hilang
+  /// lewat [refreshReminders].
+  static int notificationBaseId(String habitId) {
+    var hash = 0x811C9DC5;
+    for (final byte in utf8.encode(habitId)) {
+      hash = ((hash ^ byte) * 0x01000193) & 0xFFFFFFFF;
+    }
+    return hash & 0x0FFFFFFF;
   }
 
-  /// ID notifikasi mingguan untuk [weekday] (1..7) dari ID dasar sebuah
-  /// rutinitas. Tetap 32-bit positif dan berbeda per hari.
+  /// Tiga bit terakhir ID notifikasi: 0 untuk alarm harian, 1..7 untuk alarm
+  /// mingguan. Keduanya tidak pernah sama dan tetap 32-bit positif.
+  static int dailyNotificationId(int baseId) => baseId << 3;
+
   static int weeklyNotificationId(int baseId, int weekday) =>
-      (baseId % 200000000) * 10 + weekday;
+      (baseId << 3) | weekday;
 
   /// Membatalkan semua pengingat sebuah rutinitas (harian + 7 mingguan).
   Future<void> _cancelAllReminders(String habitId) async {
-    final base = _notificationIdFromHabitId(habitId);
-    await _notificationService.cancelReminder(base);
+    final base = notificationBaseId(habitId);
+    await _notificationService.cancelReminder(dailyNotificationId(base));
     for (var day = 1; day <= 7; day++) {
       await _notificationService.cancelReminder(weeklyNotificationId(base, day));
     }
@@ -74,7 +84,7 @@ class HabitRepository {
         final hour = int.tryParse(parts[0].trim());
         final minute = int.tryParse(parts[1].trim());
         if (hour != null && minute != null) {
-          final base = _notificationIdFromHabitId(habit.id);
+          final base = notificationBaseId(habit.id);
           final title = 'Waktunya RutinKu: ${habit.title}';
           final body =
               'Yuk, sempatkan waktu untuk menyelesaikan rutinitas "${habit.title}"!';
@@ -86,7 +96,7 @@ class HabitRepository {
                   .cancelReminder(weeklyNotificationId(base, day));
             }
             await _notificationService.scheduleDailyReminder(
-              id: base,
+              id: dailyNotificationId(base),
               title: title,
               body: body,
               hour: hour,
@@ -96,7 +106,7 @@ class HabitRepository {
             return;
           }
 
-          await _notificationService.cancelReminder(base);
+          await _notificationService.cancelReminder(dailyNotificationId(base));
           for (var day = 1; day <= 7; day++) {
             final id = weeklyNotificationId(base, day);
             if (habit.scheduledDays.contains(day)) {
@@ -293,13 +303,37 @@ class HabitRepository {
   /// pengingat dijadwalkan lagi. Dipanggil setelah data diganti dari luar
   /// (restore cloud, berganti akun) — tanpa ini rutinitas hasil restore
   /// tidak pernah mengingatkan, sedangkan alarm rutinitas lama tetap muncul.
-  Future<void> rescheduleAllReminders() {
+  Future<void> rescheduleAllReminders() => _locked(_rebuildAllReminders);
+
+  /// Hanya dijalankan di dalam [_locked]. Data dibaca sebelum alarm dibatalkan,
+  /// jadi data yang rusak tidak menghilangkan pengingat yang masih ada.
+  Future<void> _rebuildAllReminders() async {
+    final habits = await fetchHabits();
+    await _notificationService.cancelAllReminders();
+    for (final habit in habits) {
+      await _scheduleReminderIfPresent(habit);
+    }
+  }
+
+  /// Versi aplikasi dan zona waktu saat semua pengingat terakhir disusun.
+  static const String reminderStampKey = 'rutinku_reminder_stamp';
+
+  /// Menyusun ulang semua pengingat jika [appVersion] atau zona waktu HP
+  /// berbeda dari yang terakhir. `true` = pengingat disusun ulang.
+  ///
+  /// Alarm bertahan di Android setelah aplikasi diperbarui, lengkap dengan ID
+  /// dan zona waktu saat dibuat. Tanpa ini, alarm dari versi lama tidak bisa
+  /// dibatalkan, dan pengingat 07.00 WIB berbunyi pukul 08.00 di WITA.
+  Future<bool> refreshReminders(String appVersion) async {
+    final zone = await _notificationService.refreshTimeZone();
+    if (zone == null) return false;
     return _locked(() async {
-      final habits = await fetchHabits();
-      await _notificationService.cancelAllReminders();
-      for (final habit in habits) {
-        await _scheduleReminderIfPresent(habit);
-      }
+      final prefs = await SharedPreferences.getInstance();
+      final stamp = '$appVersion $zone';
+      if (prefs.getString(reminderStampKey) == stamp) return false;
+      await _rebuildAllReminders();
+      await prefs.setString(reminderStampKey, stamp);
+      return true;
     });
   }
 

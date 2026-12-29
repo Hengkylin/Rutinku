@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../notifiers/assistant_notifier.dart';
 import '../notifiers/auto_sync_notifier.dart';
+import '../notifiers/habit_notifier.dart';
 import '../notifiers/nav_notifier.dart';
 import '../notifiers/today_notifier.dart';
 import '../notifiers/update_notifier.dart';
@@ -65,8 +66,16 @@ class _MainScreenState extends ConsumerState<MainScreen>
   }
 
   void _onForeground() {
-    unawaited(_checkSession());
+    unawaited(_checkSessionThenReminders());
     unawaited(_checkUpdate());
+  }
+
+  /// Berurutan: jika sesi habis, pengingat akun ini dibatalkan oleh logout dan
+  /// tidak boleh dijadwalkan lagi.
+  Future<void> _checkSessionThenReminders() async {
+    await _checkSession();
+    if (!mounted || _expiring) return;
+    await ref.read(reminderRefreshProvider)();
   }
 
   /// Mengecek versi baru tanpa menahan aplikasi. Lembar update tidak dibuka

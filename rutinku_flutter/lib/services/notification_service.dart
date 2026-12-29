@@ -16,43 +16,64 @@ class NotificationService {
 
   bool _isInitialized = false;
 
-  /// Konfigurasi zona waktu lokal agar sesuai dengan jam perangkat
-  void _configureLocalTimeZone() {
-    tz.initializeTimeZones();
-    try {
-      final offsetHours = DateTime.now().timeZoneOffset.inHours;
-      String locationName = 'Asia/Jakarta'; // Default zona waktu Indonesia (WIB)
-
-      if (offsetHours == 8) {
-        locationName = 'Asia/Makassar'; // WITA
-      } else if (offsetHours == 9) {
-        locationName = 'Asia/Jayapura'; // WIT
-      } else {
-        // Coba cocokkan dengan lokasi lain di timezone database
-        final systemTz = DateTime.now().timeZoneName;
-        if (tz.timeZoneDatabase.locations.containsKey(systemTz)) {
-          locationName = systemTz;
-        } else {
-          final matchingLocation = tz.timeZoneDatabase.locations.values.firstWhere(
-            (loc) => loc.currentTimeZone.offset == DateTime.now().timeZoneOffset,
-            orElse: () => tz.getLocation('Asia/Jakarta'),
-          );
-          locationName = matchingLocation.name;
-        }
-      }
-      tz.setLocalLocation(tz.getLocation(locationName));
-    } catch (e) {
-      // Fallback aman jika terjadi anomali sistem
-      _log.warning('Zona waktu tidak terdeteksi, memakai Asia/Jakarta', e);
-      tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+  /// Nama zona untuk alarm di HP yang jamnya berselisih [offset] dari UTC dan
+  /// menyebut zonanya [systemName] pada saat [now].
+  ///
+  /// Android hanya menyebut singkatan ("WITA"), dan alarm dihitung dengan data
+  /// zona milik HP. Karena itu WIB, WITA, dan WIT dipetakan langsung. Zona lain
+  /// yang kebetulan sama jamnya tidak aman: Antarctica/Casey (+8) tercatat +11
+  /// di HP dengan data zona 2020-2023, sehingga pengingat maju 3 jam.
+  static String alarmZoneFor(
+    Duration offset,
+    String systemName,
+    DateTime now,
+  ) {
+    switch (offset.inMinutes) {
+      case 420: // +7, WIB
+        return 'Asia/Jakarta';
+      case 480: // +8, WITA
+        return 'Asia/Makassar';
+      case 540: // +9, WIT
+        return 'Asia/Jayapura';
     }
+    final locations = tz.timeZoneDatabase.locations;
+    if (locations.containsKey(systemName)) return systemName;
+    for (final location in locations.values) {
+      if (location.timeZone(now.millisecondsSinceEpoch).offset == offset) {
+        return location.name;
+      }
+    }
+    return 'Asia/Jakarta';
+  }
+
+  void _useDeviceTimeZone() {
+    final now = DateTime.now();
+    var zone = 'Asia/Jakarta';
+    try {
+      zone = alarmZoneFor(now.timeZoneOffset, now.timeZoneName, now);
+    } catch (e, s) {
+      _log.warning('Zona waktu tidak terdeteksi, memakai Asia/Jakarta', e, s);
+    }
+    tz.setLocalLocation(tz.getLocation(zone));
+  }
+
+  /// Menyesuaikan zona alarm dengan HP saat ini, karena pengguna bisa pindah
+  /// zona selama aplikasi terbuka. Mengembalikan nama zonanya, atau `null`
+  /// jika plugin notifikasi belum siap. Alarm yang sudah terpasang tetap
+  /// memakai zona lama sampai dijadwalkan ulang.
+  Future<String?> refreshTimeZone() async {
+    await init();
+    if (!_isInitialized) return null;
+    _useDeviceTimeZone();
+    return tz.local.name;
   }
 
   /// Inisialisasi plugin notifikasi dan timezone
   Future<void> init() async {
     if (_isInitialized) return;
 
-    _configureLocalTimeZone();
+    tz.initializeTimeZones();
+    _useDeviceTimeZone();
 
     const AndroidInitializationSettings androidSettings =
         AndroidInitializationSettings('@drawable/ic_notification');
