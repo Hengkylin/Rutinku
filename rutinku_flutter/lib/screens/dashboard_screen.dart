@@ -16,6 +16,7 @@ import '../widgets/add_habit_bottom_sheet.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/blocks/block_calendar.dart';
 import '../widgets/blocks/block_figure.dart';
+import '../widgets/calendar_sheet.dart';
 import '../widgets/habit_actions.dart';
 import '../widgets/habit_card.dart';
 import '../widgets/page_parts.dart';
@@ -51,7 +52,7 @@ class DashboardScreen extends ConsumerWidget {
     final summary = AnalyticsService(habits, now: today).daySummary(today);
 
     const topBar = _TopBar();
-    Widget hero(double sceneHeight) => habits.isEmpty
+    Widget hero(double sceneHeight, {required bool compact}) => habits.isEmpty
         ? const SizedBox.shrink()
         : _ProgressHero(
             habits: habits,
@@ -59,9 +60,17 @@ class DashboardScreen extends ConsumerWidget {
             done: summary.done,
             total: summary.scheduled,
             sceneHeight: sceneHeight,
+            compact: compact,
           );
-    final titleRow = _ListTitle(today: today, target: summary.scheduled);
-    final list = _HabitSliver(state: habitState, ordered: ordered);
+    void addHabit() => _addHabit(context);
+    // Daftar kosong punya tombolnya sendiri di tengah layar.
+    final isEmpty = habitState.hasValue && habits.isEmpty;
+    final titleRow = _ListTitle(onAdd: isEmpty ? null : addHabit);
+    final list = _HabitSliver(
+      state: habitState,
+      ordered: ordered,
+      onAdd: addHabit,
+    );
 
     // Halaman ini tidak punya AppBar, jadi gaya status bar harus diatur
     // sendiri agar ikonnya terbaca di kedua tema.
@@ -99,7 +108,11 @@ class DashboardScreen extends ConsumerWidget {
                             // Di HP landscape balok mengecil agar seluruh
                             // ringkasan terlihat tanpa menggulir.
                             hero(
-                              (height - 210).clamp(170.0, paneWidth * 0.68),
+                              isShort
+                                  ? (height - 220).clamp(130.0, 200.0)
+                                  : (height - 290)
+                                      .clamp(170.0, paneWidth * 0.68),
+                              compact: isShort,
                             ),
                           ],
                         ),
@@ -126,7 +139,8 @@ class DashboardScreen extends ConsumerWidget {
                         child: hero(
                           // Paling banyak seperempat layar, supaya rutinitas
                           // yang harus dikerjakan tidak terdorong ke bawah.
-                          isShort ? 180 : (height * 0.24).clamp(180.0, 300.0),
+                          isShort ? 130 : (height * 0.24).clamp(170.0, 300.0),
+                          compact: isShort,
                         ),
                       ),
                       SliverToBoxAdapter(child: titleRow),
@@ -137,12 +151,6 @@ class DashboardScreen extends ConsumerWidget {
               );
             },
           ),
-        ),
-        floatingActionButton: FloatingActionButton(
-          key: const Key('dashboard_add_button'),
-          tooltip: 'Tambah rutinitas',
-          onPressed: () => _addHabit(context),
-          child: const Icon(Icons.add, size: 28),
         ),
       ),
     );
@@ -233,7 +241,8 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
-/// Ringkasan hari ini dan kalender balok 28 hari terakhir.
+/// Ringkasan hari ini dan kalender balok 28 hari terakhir di atas lembar
+/// kalender.
 class _ProgressHero extends StatefulWidget {
   const _ProgressHero({
     required this.habits,
@@ -241,6 +250,7 @@ class _ProgressHero extends StatefulWidget {
     required this.done,
     required this.total,
     required this.sceneHeight,
+    required this.compact,
   });
 
   final List<HabitModel> habits;
@@ -248,6 +258,10 @@ class _ProgressHero extends StatefulWidget {
   final int done;
   final int total;
   final double sceneHeight;
+
+  /// Layar pendek: angka lebih kecil dan tanpa petunjuk balok, supaya
+  /// rutinitas pertama tetap terlihat.
+  final bool compact;
 
   @override
   State<_ProgressHero> createState() => _ProgressHeroState();
@@ -284,88 +298,101 @@ class _ProgressHeroState extends State<_ProgressHero> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Wrap: keterangan turun ke bawah angka saat huruf sistem besar.
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.end,
-            spacing: 10,
-            children: [
-              Text(
-                widget.total == 0
-                    ? 'Tidak ada jadwal'
-                    : '${widget.done} dari ${widget.total}',
-                key: const Key('dashboard_progress'),
-                style: widget.total == 0
-                    ? text.headlineMedium
-                    : text.displayMedium,
-              ),
-              Padding(
-                padding: EdgeInsets.only(bottom: widget.total == 0 ? 2 : 6),
-                child: Text(
+      child: CalendarSheet(
+        title: DateId.dayMonth(widget.today),
+        titleKey: const Key('dashboard_date'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Wrap: keterangan turun ke bawah angka saat huruf sistem besar.
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 10,
+              children: [
+                Text(
                   widget.total == 0
-                      ? 'hari ini'
-                      : allDone
-                          ? 'semua selesai hari ini'
-                          : 'selesai hari ini',
-                  style: text.titleMedium,
+                      ? 'Tidak ada jadwal'
+                      : '${widget.done} dari ${widget.total}',
+                  key: const Key('dashboard_progress'),
+                  style: widget.total == 0
+                      ? text.headlineMedium
+                      : widget.compact
+                          ? text.displaySmall
+                          : text.displayMedium,
+                ),
+                Padding(
+                  padding: EdgeInsets.only(bottom: widget.total == 0 ? 2 : 6),
+                  child: Text(
+                    widget.total == 0
+                        ? 'hari ini'
+                        : allDone
+                            ? 'semua selesai hari ini'
+                            : 'selesai hari ini',
+                    style: text.titleMedium,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(
+              height: widget.sceneHeight,
+              child: BlockCalendar(
+                days: _days,
+                selected: day.date,
+                onSelected: (date) => setState(
+                  () => _picked = date == widget.today ? null : date,
                 ),
               ),
-            ],
-          ),
-          SizedBox(
-            height: widget.sceneHeight,
-            child: BlockCalendar(
-              days: _days,
-              selected: day.date,
-              onSelected: (date) => setState(
-                () => _picked = date == widget.today ? null : date,
+            ),
+            // Hari ini sudah disebut di atas; baris ini untuk hari yang diketuk.
+            if (!widget.compact || _picked != null)
+              Container(
+                constraints: const BoxConstraints(minHeight: 30),
+                alignment: Alignment.bottomLeft,
+                child: _picked == null
+                    ? Text(
+                        'Ketuk atau geser baloknya',
+                        key: const Key('dashboard_day_detail'),
+                        style: text.bodySmall,
+                      )
+                    : ExcludeSemantics(
+                        child: Text(
+                          BlockCalendar.describe(day, widget.today),
+                          key: const Key('dashboard_day_detail'),
+                          style: text.titleSmall,
+                        ),
+                      ),
               ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          ExcludeSemantics(
-            child: Text(
-              BlockCalendar.describe(day, widget.today),
-              key: const Key('dashboard_day_detail'),
-              style: text.titleSmall,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Tinggi balok: porsi selesai. Geser untuk memutar.',
-            style: text.bodySmall,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
+/// Judul daftar dan tombol tambah. Tombolnya tidak melayang, supaya tidak
+/// menutupi tombol check-in di kartu.
 class _ListTitle extends StatelessWidget {
-  const _ListTitle({required this.today, required this.target});
+  const _ListTitle({required this.onAdd});
 
-  final DateTime today;
-  final int target;
+  /// `null` = tanpa tombol tambah.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // Expanded: huruf sistem besar -> turun baris (P8).
-          Expanded(
-            child: SectionTitle(
-              'Kebiasaan hari ini',
-              detail: DateId.dayMonth(today),
+          const Expanded(child: SectionTitle('Kebiasaan hari ini')),
+          if (onAdd != null) ...[
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              key: const Key('dashboard_add_button'),
+              onPressed: onAdd,
+              icon: const Icon(Icons.add_rounded, size: 20),
+              label: const Text('Tambah', semanticsLabel: 'Tambah rutinitas'),
             ),
-          ),
-          const SizedBox(width: 8),
-          Text('$target target', style: text.labelMedium),
+          ],
         ],
       ),
     );
@@ -374,10 +401,15 @@ class _ListTitle extends StatelessWidget {
 
 /// Daftar rutinitas beserta keadaan memuat, gagal, dan kosong.
 class _HabitSliver extends ConsumerWidget {
-  const _HabitSliver({required this.state, required this.ordered});
+  const _HabitSliver({
+    required this.state,
+    required this.ordered,
+    required this.onAdd,
+  });
 
   final AsyncValue<List<HabitModel>> state;
   final List<HabitModel> ordered;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -401,21 +433,24 @@ class _HabitSliver extends ConsumerWidget {
       ),
       data: (habits) {
         if (habits.isEmpty) {
-          return const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: 88),
-              child: StateMessage(
-                figure: BlockFigure.steps([0, 0.35, 0.7, 1], size: 190),
-                title: 'Belum ada rutinitas.\nYuk, buat kebiasaan pertamamu!',
-                message: 'Tekan tombol + di pojok kanan bawah untuk memulai.',
+          return SliverToBoxAdapter(
+            child: StateMessage(
+              figure: const BlockFigure.steps([0, 0.35, 0.7, 1], size: 190),
+              title: 'Belum ada rutinitas.\nYuk, buat kebiasaan pertamamu!',
+              message: 'Pilih dari templat atau tulis sendiri. Satu dulu juga '
+                  'cukup.',
+              action: ElevatedButton.icon(
+                key: const Key('dashboard_first_habit_button'),
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded, size: 20),
+                label: const Text('Pilih rutinitas pertama'),
               ),
             ),
           );
         }
         final titles = {for (final h in habits) h.id: h.title};
         return SliverPadding(
-          // Ruang bawah agar kartu terakhir tidak tertutup FAB.
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 88),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           sliver: SliverList.builder(
             key: const Key('dashboard_habit_list'),
             itemCount: ordered.length,
@@ -469,8 +504,12 @@ class _HabitSliver extends ConsumerWidget {
         habit: habit,
         parentName: parentName,
         onToggle: () => _toggleCheckIn(context, ref, habit),
-        onCaptureMoment: () => _captureMoment(context, ref, habit),
-        onOpenMenu: () => showHabitMenu(context, ref, habit),
+        onOpenMenu: () => showHabitMenu(
+          context,
+          ref,
+          habit,
+          onCaptureMoment: () => _captureMoment(context, ref, habit),
+        ),
       ),
     );
   }

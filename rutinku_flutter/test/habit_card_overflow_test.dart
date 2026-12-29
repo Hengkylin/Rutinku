@@ -51,7 +51,7 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Tanpa pengingat'), findsOneWidget);
+    expect(find.text('Minum air putih, jaga kesehatan'), findsOneWidget);
   });
 
   testWidgets('streak & mood di layar sempit (360dp, huruf 1.5x): tidak overflow',

@@ -90,7 +90,6 @@ void main() {
           'lib/screens/assistant_screen.dart',
           'lib/screens/reminder_screen.dart',
           'lib/widgets/habit_actions.dart',
-          'lib/widgets/habit_card.dart',
         ]),
       );
     });

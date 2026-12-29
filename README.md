@@ -17,7 +17,7 @@ Banyak orang kesulitan mempertahankan konsistensi saat mencoba membangun kebiasa
 
 ## Daftar Fitur Inti
 
-Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyimpanan lokal termasuk di fitur 2; lihat [checklist MVP](checklist_mvp.md)). Fitur 8–15 ditambahkan setelah MVP.
+Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyimpanan lokal termasuk di fitur 2; lihat [checklist MVP](checklist_mvp.md)). Fitur 8–16 ditambahkan setelah MVP.
 
 1. **Autentikasi Penuh (Supabase Auth):** Alur akun lengkap dari daftar hingga pemulihan password:
    - **Login** (`/login`) dengan email & password.
@@ -32,13 +32,14 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 6. **Android *Local Push Notifications*:** Sistem pengingat terjadwal (`flutter_local_notifications` & `timezone`) yang memunculkan notifikasi pada jam tertentu meskipun aplikasi sedang tertutup (*background*), hanya pada hari yang dijadwalkan, dan tidak muncul lagi jika kebiasaan hari itu sudah selesai. Ikon lonceng membuka halaman **Pengingat** berisi daftar jadwal dan status hari ini.
 7. **Kalender & Ringkasan Riwayat Kebiasaan:** Beranda menampilkan 28 hari terakhir sebagai **kalender balok 3D** yang bisa diputar: makin tinggi balok, makin banyak rutinitas yang selesai hari itu. Halaman **Kalender** menunjukkan hasil tiap tanggal, dan mengetuk tanggal membuka *check-in*, catatan refleksi, serta foto momennya.
 8. **Profil Pengguna:** Halaman profil (tab **Milikku** / `/profile`) yang menampilkan email akun serta form ubah **nama** (wajib, minimal 3 karakter) dan **nomor telepon** (opsional, angka minimal 10 digit). Profil dimuat dari dan disimpan ke tabel Supabase `users` (state dikelola Riverpod: loading, kosong, error + coba lagi, simpan).
-9. ***Progressive Habit Tracking* (Target Angka Harian):** Kebiasaan dapat diberi **target harian** dan **satuan** (mis. 8 gelas, 30 menit, 10 halaman). Kartu kebiasaan menampilkan progres (mis. `3 / 8 gelas`) dengan tombol **[+]** untuk menambah 1; begitu target tercapai, tombol berganti menjadi centang hijau dan *streak* ikut dihitung. Salah tekan bisa dikoreksi: ketuk centang hijau atau tekan lama [+] untuk mengurangi 1.
+9. ***Progressive Habit Tracking* (Target Angka Harian):** Kebiasaan dapat diberi **target harian** dan **satuan** (mis. 8 gelas, 30 menit, 10 halaman). Kartu kebiasaan menampilkan progres (mis. `3 / 8 gelas`) dengan tombol **[+]** untuk menambah 1; begitu target tercapai, tombol berganti menjadi centang toska dan *streak* ikut dihitung. Salah tekan bisa dikoreksi: ketuk centang toska atau tekan lama [+] untuk mengurangi 1.
 10. ***Habit Analytics* (Tab Analitik):** Evaluasi kebiasaan berbasis data riwayat (*Exploratory Data Analysis*): kartu **Kebiasaan Paling Konsisten** (persentase selesai tertinggi dalam 30 hari), kartu **Hari Sering Terlewat** (hari dengan kegagalan terbanyak dalam 4 minggu), **grafik batang** (`fl_chart`) yang membandingkan minggu ini dengan minggu lalu beserta selisih persentasenya (hijau jika naik, merah jika turun), jumlah terlewat per hari, dan konsistensi tiap rutinitas.
 11. **Log Aplikasi (Diagnostik):** Kejadian penting dan error dicatat ke logcat dan ke file di perangkat (juga pada APK release). Log dapat dilihat, disalin, dan dihapus dari **Milikku → Log Aplikasi** (atau tekan lama logo di halaman Login) untuk dikirim ke pengembang saat melaporkan masalah; password, kode OTP, dan token tidak pernah dicatat.
 12. **Keamanan & Privasi Data:** Sesi login (token Supabase) disimpan terenkripsi dengan Android Keystore, data aplikasi tidak ikut backup Android atau pindah HP, dan data rutinitas dipisahkan per akun sehingga rutinitas satu akun tidak tampil maupun ter-*backup* ke akun lain di HP yang sama.
 13. **Asisten Rutinitas:** Tab percakapan yang merangkum minggu ini, menunjukkan rutinitas yang perlu perhatian, dan memberi saran beserta buktinya (mis. *"Jumat terlewat 4 dari 4 kali"*). Analisis berjalan di perangkat dari catatan pengguna sendiri: gratis, bisa tanpa internet, dan data tidak dikirim ke mana pun. Saran membuka form Edit yang sudah terisi; tidak ada yang berubah sebelum disimpan. Asisten hanya menjawab seputar rutinitas.
 14. **Tema Terang & Gelap:** Pilihan **Sistem / Terang / Gelap** di tab **Milikku**. Pilihan tersimpan dan berlaku sejak layar pertama.
 15. **Update dari Dalam Aplikasi:** Saat ada rilis stabil yang lebih baru di GitHub Releases, aplikasi menampilkan nomor versi, ukuran, dan catatan perubahannya. Pengguna bisa mengunduh dengan progres lalu memasangnya lewat dialog konfirmasi Android, menundanya, atau mengecek sendiri di **Milikku → Update Aplikasi**. Berkas hanya diunduh lewat HTTPS dari repo ini dan diperiksa (sidik jari SHA-256, identitas aplikasi, versi, tanda tangan) sebelum dipasang; rutinitas dan sesi login tetap utuh.
+16. **Panduan Awal & Preferensi:** Saat pertama dibuka, empat halaman singkat mengenalkan fitur (termasuk peragaan check-in yang bisa dicoba) lalu mengatur tema, izin notifikasi, dan jam pengingat bawaan. Bisa dilewati, dan bisa dibuka lagi dari **Milikku → Panduan Aplikasi**.
 
 ## Fitur yang Tidak Dikerjakan
 1. **Pembuatan API Backend Kustom dari Nol:** Aplikasi tidak membangun server *backend* mandiri (seperti Node.js/Express) atau *Remote Push Notification Server*, melainkan memanfaatkan layanan BaaS **Supabase** (Auth & PostgreSQL JSONB) dan *Local Notifications* agar pengembangan lebih fokus dan andal.
@@ -53,7 +54,7 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 2. **Persistensi Lokal & Sinkronisasi Cloud Sukses:** Data kebiasaan tersimpan utuh di perangkat meskipun aplikasi ditutup; perubahan terkirim otomatis ke Supabase dalam hitungan detik saat online; dan setelah *Clear storage* atau login di HP Android lain, seluruh kebiasaan beserta pengingatnya kembali tanpa input ulang.
 3. **Notifikasi *Background* & Kamera Berfungsi Aman:** Pengingat lokal muncul sesuai jadwal yang ditentukan pengguna dan fitur *"Abadikan Momen"* berhasil menyimpan foto jurnal kebiasaan tanpa menyebabkan *crash* meskipun izin perangkat ditolak atau aksi dibatalkan.
 4. **Keamanan & Privasi:** Token login tidak tersimpan sebagai teks biasa di perangkat, `ALLOW_BACKUP` tidak aktif pada aplikasi terpasang, dan login dengan akun lain di HP yang sama tidak menampilkan rutinitas akun sebelumnya.
-5. **Akurasi Logika Waktu & Pengujian Terverifikasi:** Perhitungan *streak* bertambah saat *check-in*, mendukung toleransi hari berjalan serta mode istirahat, dan seluruh **590 Unit & Widget Test** lulus 100% (`flutter test` & `flutter analyze` bersih tanpa isu).
+5. **Akurasi Logika Waktu & Pengujian Terverifikasi:** Perhitungan *streak* bertambah saat *check-in*, mendukung toleransi hari berjalan serta mode istirahat, dan seluruh **653 Unit & Widget Test** lulus 100% (`flutter test` & `flutter analyze` bersih tanpa isu).
 
 ## Alur Branch & CI/CD
 
@@ -61,7 +62,7 @@ Fitur 1–7 mencakup delapan fitur inti MVP yang selesai pada Pertemuan 7 (penyi
 | --- | --- |
 | `main` / `v1.0` | Rilis yang sudah OK |
 | `v1.0_dev` | Fitur & perbaikan bug yang sedang diuji; setiap push yang lolos semua unit test otomatis di-build dan di-deploy ke pre-release **dev-latest** |
-| `v1.1` | Rilis berikutnya dari `v1.0_dev` (tag `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`, `v1.3.1`); `v1.4.0` diterbitkan langsung dari `v1.0_dev` |
+| `v1.1` | Rilis berikutnya dari `v1.0_dev` (tag `v1.1.0`, `v1.1.1`, `v1.2.0`, `v1.3.0`, `v1.3.1`); `v1.4.0`, `v1.5.0`, dan `v1.5.1` diterbitkan langsung dari `v1.0_dev` |
 
 APK rilis ditandatangani dengan satu kunci tetap dari GitHub Secrets supaya bisa dipasang di atas versi sebelumnya. APK yang terbit sebelum kunci ini dipakai (`v1.3.1` ke bawah) harus dihapus dulu sekali; cadangkan datanya lewat Cloud Sync. Langkahnya ada di [HowToRun bagian 7](HowToRun.md#7-build-apk-release-candidate).
 

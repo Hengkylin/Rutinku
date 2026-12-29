@@ -9,6 +9,7 @@ import 'notifiers/theme_mode_notifier.dart';
 import 'routes/app_routes.dart';
 import 'screens/login_screen.dart';
 import 'screens/main_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/app_logger.dart';
 import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
@@ -40,7 +41,12 @@ class _AppState extends ConsumerState<App> {
   /// Halaman awal ditentukan sekali saat aplikasi dibuka. Mengganti tema
   /// menggambar ulang MaterialApp dan tidak boleh memindahkan pengguna.
   late final Widget _home = widget.home ??
-      (_currentUser == null ? const LoginScreen() : const MainScreen());
+      (ref.read(onboardingPendingProvider)
+          ? OnboardingScreen(next: (_) => _startScreen())
+          : _startScreen());
+
+  Widget _startScreen() =>
+      _currentUser == null ? const LoginScreen() : const MainScreen();
 
   User? get _currentUser {
     try {

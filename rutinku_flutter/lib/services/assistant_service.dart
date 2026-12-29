@@ -362,8 +362,7 @@ class AssistantService {
           AssistantRow(
             h.title,
             h.targetValue > 1
-                ? '${h.getRecordOn(now)?.currentValue ?? 0} / ${h.targetValue}'
-                    '${h.unit == null ? '' : ' ${h.unit}'}'
+                ? h.progressText(h.getRecordOn(now)?.currentValue ?? 0)
                 : _reminderText(h),
           ),
       ],

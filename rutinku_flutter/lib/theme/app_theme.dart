@@ -51,8 +51,8 @@ abstract final class AppTheme {
       onSecondary: p.onPrimary,
       secondaryContainer: p.sunken,
       onSecondaryContainer: p.ink,
-      tertiary: p.lime,
-      onTertiary: p.onLime,
+      tertiary: p.done,
+      onTertiary: p.onDone,
       error: p.danger,
       onError: p.surface,
       errorContainer: p.dangerSoft,
@@ -159,17 +159,6 @@ abstract final class AppTheme {
           fontSize: 12,
           fontWeight: FontWeight.w500,
           color: p.muted,
-        ),
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: p.primary,
-        foregroundColor: p.onPrimary,
-        elevation: 3,
-        focusElevation: 3,
-        hoverElevation: 4,
-        highlightElevation: 1,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(

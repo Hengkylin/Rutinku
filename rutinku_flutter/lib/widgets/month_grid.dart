@@ -247,12 +247,12 @@ class _DayCell extends StatelessWidget {
     final complete = s?.isComplete ?? false;
     final tracked = s != null && !s.isEmpty;
     final background = complete
-        ? p.lime
+        ? p.done
         : isToday
             ? p.sunken
             : Colors.transparent;
     final foreground = complete
-        ? p.onLime
+        ? p.onDone
         : tracked || isToday
             ? p.ink
             : p.muted;

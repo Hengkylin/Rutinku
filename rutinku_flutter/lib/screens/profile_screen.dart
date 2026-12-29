@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../notifiers/profile_notifier.dart';
-import '../notifiers/theme_mode_notifier.dart';
 import '../notifiers/update_notifier.dart';
 import '../repositories/profile_repository.dart';
 import '../services/auth_service.dart';
@@ -10,8 +9,10 @@ import '../theme/app_palette.dart';
 import '../widgets/app_snackbar.dart';
 import '../widgets/page_parts.dart';
 import '../widgets/profile_form.dart';
+import '../widgets/theme_mode_picker.dart';
 import '../widgets/update_sheet.dart';
 import 'log_viewer_screen.dart';
+import 'onboarding_screen.dart';
 import 'reminder_screen.dart';
 import 'sync_screen.dart';
 
@@ -53,7 +54,9 @@ class ProfileScreen extends ConsumerWidget {
                     subtitle: _currentEmail ?? 'Belum masuk ke akun',
                     padding: const EdgeInsets.only(top: 18, bottom: 16),
                   ),
-                  const _ThemePicker(),
+                  const SectionTitle('Tema'),
+                  const SizedBox(height: 10),
+                  const ThemeModePicker(key: Key('profile_theme_picker')),
                   const SizedBox(height: 22),
                   profileState.when(
                     loading: () => const Padding(
@@ -166,6 +169,14 @@ class ProfileScreen extends ConsumerWidget {
           ),
           const Divider(indent: 56, endIndent: 16),
           link(
+            key: const Key('profile_guide_entry'),
+            icon: Icons.menu_book_outlined,
+            title: 'Panduan Aplikasi',
+            subtitle: 'Kenali fitur dan atur preferensi lagi',
+            builder: (_) => const OnboardingScreen(),
+          ),
+          const Divider(indent: 56, endIndent: 16),
+          link(
             key: const Key('profile_log_entry'),
             icon: Icons.receipt_long_outlined,
             title: 'Log Aplikasi',
@@ -221,46 +232,6 @@ class _UpdateEntry extends ConsumerWidget {
         ],
       ),
       onTap: () => UpdateSheet.show(context),
-    );
-  }
-}
-
-/// Pilihan tema: ikut sistem, terang, atau gelap. Langsung berlaku.
-class _ThemePicker extends ConsumerWidget {
-  const _ThemePicker();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionTitle('Tema'),
-        const SizedBox(height: 10),
-        SegmentedButton<ThemeMode>(
-          key: const Key('profile_theme_picker'),
-          showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(
-              value: ThemeMode.system,
-              icon: Icon(Icons.smartphone_outlined, size: 18),
-              label: Text('Sistem'),
-            ),
-            ButtonSegment(
-              value: ThemeMode.light,
-              icon: Icon(Icons.light_mode_outlined, size: 18),
-              label: Text('Terang'),
-            ),
-            ButtonSegment(
-              value: ThemeMode.dark,
-              icon: Icon(Icons.dark_mode_outlined, size: 18),
-              label: Text('Gelap'),
-            ),
-          ],
-          selected: {ref.watch(themeModeProvider)},
-          onSelectionChanged: (selection) =>
-              ref.read(themeModeProvider.notifier).select(selection.single),
-        ),
-      ],
     );
   }
 }

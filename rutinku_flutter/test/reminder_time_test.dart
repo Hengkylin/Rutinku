@@ -124,11 +124,7 @@ void main() {
       ));
       await tester.pump();
 
-      final reminder = find.byKey(const Key('habit_reminder_h2'));
-      expect(
-        find.descendant(of: reminder, matching: find.text('Tanpa pengingat')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('habit_reminder_h2')), findsNothing);
       expect(find.text('07:00'), findsNothing);
       expect(find.text('Sepanjang hari'), findsNothing);
     });

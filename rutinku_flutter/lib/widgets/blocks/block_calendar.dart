@@ -12,7 +12,7 @@ import 'block_geometry.dart';
 
 /// 28 hari terakhir sebagai papan balok 3D: 4 baris minggu, 7 kolom hari,
 /// hari ini di sudut kanan depan. Tinggi balok = bagian rutinitas yang
-/// selesai; lime = semuanya selesai.
+/// selesai; toska = semuanya selesai.
 ///
 /// Geser mendatar untuk memutar, ketuk balok (atau tombol panah saat fokus)
 /// untuk memilih hari. Bentuknya mengambil kalender di logo RutinKu.
@@ -22,6 +22,7 @@ class BlockCalendar extends StatefulWidget {
     required this.days,
     required this.selected,
     required this.onSelected,
+    this.demo = false,
   }) : assert(days.length == dayCount);
 
   static const int columns = 7;
@@ -35,6 +36,11 @@ class BlockCalendar extends StatefulWidget {
   final List<DaySummary> days;
   final DateTime selected;
   final ValueChanged<DateTime> onSelected;
+
+  /// Peragaan di panduan awal: papannya berputar ke posisi awal setiap kali
+  /// dibuka, dan bergelombang saat hari ini penuh. Beranda tidak memakainya
+  /// karena dibuka berkali-kali sehari.
+  final bool demo;
 
   /// Kalimat untuk satu hari, mis. "Hari ini: 3 dari 5 selesai".
   static String describe(DaySummary day, DateTime today) {
@@ -52,19 +58,28 @@ class BlockCalendar extends StatefulWidget {
 class _BlockCalendarState extends State<BlockCalendar>
     with TickerProviderStateMixin {
   /// Animasi masuk hanya sekali sejak aplikasi dibuka. Berpindah tab tidak
-  /// memutarnya lagi.
+  /// memutarnya lagi. Peragaan tidak ikut dihitung, supaya balok pengguna
+  /// sendiri tetap tumbuh di Beranda setelah panduan.
   static bool _entrancePlayed = false;
+
+  bool _entered = false;
 
   late final AnimationController _entrance = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 950),
-    value: _entrancePlayed ? 1 : 0,
+    duration: Duration(milliseconds: widget.demo ? 1500 : 950),
   );
 
   /// Perubahan tinggi dan warna setelah check-in.
   late final AnimationController _change = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 420),
+    value: 1,
+  );
+
+  /// Lompatan kecil yang merambat dari balok hari ini saat harinya penuh.
+  late final AnimationController _wave = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
     value: 1,
   );
 
@@ -80,13 +95,24 @@ class _BlockCalendarState extends State<BlockCalendar>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_entrancePlayed) return;
-    _entrancePlayed = true;
-    if (reduceMotion(context)) {
+    if (_entered) return;
+    _entered = true;
+    final play =
+        (widget.demo || !_entrancePlayed) && !reduceMotion(context);
+    if (!widget.demo) _entrancePlayed = true;
+    if (!play) {
       _entrance.value = 1;
-    } else {
-      _entrance.forward();
+      return;
     }
+    _entrance.forward();
+    if (!widget.demo) return;
+    _yaw
+      ..value = BlockCalendar.homeYaw - 0.9
+      ..animateTo(
+        BlockCalendar.homeYaw,
+        duration: _entrance.duration,
+        curve: Curves.easeOutCubic,
+      );
   }
 
   @override
@@ -103,12 +129,20 @@ class _BlockCalendarState extends State<BlockCalendar>
     } else {
       _change.forward(from: 0);
     }
+    final filled =
+        widget.days.last.isComplete && !oldWidget.days.last.isComplete;
+    if (widget.demo && filled && !reduceMotion(context)) {
+      _wave.forward(from: 0);
+    } else {
+      _wave.value = 1;
+    }
   }
 
   @override
   void dispose() {
     _entrance.dispose();
     _change.dispose();
+    _wave.dispose();
     _yaw.dispose();
     super.dispose();
   }
@@ -175,6 +209,7 @@ class _BlockCalendarState extends State<BlockCalendar>
         palette: palette,
         entrance: _entrance,
         change: _change,
+        wave: _wave,
         yaw: _yaw,
       );
 
@@ -234,8 +269,9 @@ class _BlockCalendarPainter extends CustomPainter {
     required this.palette,
     required this.entrance,
     required this.change,
+    required this.wave,
     required this.yaw,
-  }) : super(repaint: Listenable.merge([entrance, change, yaw]));
+  }) : super(repaint: Listenable.merge([entrance, change, wave, yaw]));
 
   final List<DaySummary> from;
   final List<DaySummary> to;
@@ -244,6 +280,7 @@ class _BlockCalendarPainter extends CustomPainter {
   final AppPalette palette;
   final Animation<double> entrance;
   final Animation<double> change;
+  final Animation<double> wave;
   final Animation<double> yaw;
 
   static const double _tile = 0.8;
@@ -264,7 +301,7 @@ class _BlockCalendarPainter extends CustomPainter {
       return Color.lerp(palette.blockSlab, palette.blockEmpty, 0.45)!;
     }
     if (day.done == 0) return palette.blockEmpty;
-    return day.isComplete ? palette.lime : palette.blockPartial;
+    return day.isComplete ? palette.done : palette.blockPartial;
   }
 
   BlockCamera _camera(Size size) => BlockCamera(
@@ -296,12 +333,27 @@ class _BlockCalendarPainter extends CustomPainter {
     return BlockBox(
       x: column - (BlockCalendar.columns - 1) / 2,
       y: (BlockCalendar.rows - 1) / 2 - row + _shiftY,
+      z: _hopAt(column, row),
       width: _tile,
       depth: _tile,
       height: math.max(_flat, height * rise),
       color: Color.lerp(palette.blockEmpty, color, local)!,
-      edge: raised && to[i].isComplete ? palette.blockEdge : null,
+      edge: raised && to[i].isComplete
+          ? palette.blockEdge.withValues(alpha: local)
+          : null,
     );
+  }
+
+  /// Seberapa jauh balok terangkat dari papan. Baloknya yang melompat, bukan
+  /// tingginya yang berubah, karena tinggi adalah data.
+  double _hopAt(int column, int row) {
+    const right = BlockCalendar.columns - 1;
+    const front = BlockCalendar.rows - 1;
+    final away = Offset(right - column.toDouble(), front - row.toDouble());
+    if (away == Offset.zero) return 0; // hari ini sedang naik sendiri
+    final share = away.distance / Offset(right + 0.0, front + 0.0).distance;
+    final local = ((wave.value - 0.15 - 0.5 * share) / 0.35).clamp(0.0, 1.0);
+    return 0.45 * math.sin(math.pi * local);
   }
 
   int? indexAt(Size size, Offset position) {
