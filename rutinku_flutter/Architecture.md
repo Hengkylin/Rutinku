@@ -200,6 +200,7 @@ Keamanan & pembuatan baris (migration `create_users_profile_table`, Desember 202
 | `sb-<project-ref>-auth-token` (secure storage) | Sesi login Supabase, terenkripsi Android Keystore |
 | `rutinku_theme_mode` | Pilihan tema: `system`, `light`, atau `dark` |
 | `rutinku_onboarding_done` | Panduan awal sudah selesai atau dilewati |
+| `rutinku_reminder_stamp` | Versi aplikasi & zona waktu saat semua pengingat terakhir disusun |
 | `rutinku_default_reminder` | Jam pengingat bawaan "HH:mm" untuk rutinitas baru; kosong = tanpa pengingat |
 | `rutinku_update_checked_at`, `rutinku_update_release` | Waktu cek update terakhir dan rilis stabil yang ditemukan |
 | `rutinku_update_snoozed_version`, `rutinku_update_snoozed_until` | Pemberitahuan update yang ditunda |
@@ -214,7 +215,7 @@ Keamanan & pembuatan baris (migration `create_users_profile_table`, Desember 202
 * **Sinkron tidak menimpa diam-diam:** setiap putaran membaca *cloud* dulu dan membandingkannya dengan isi sinkron terakhir. Hanya HP yang berubah → dikirim; hanya *cloud* yang berubah → diambil; keduanya berubah, atau HP berisi data tetapi belum pernah sinkron → berhenti (`conflict`) sampai pengguna memilih Backup atau Restore.
 * **Gagal simpan tidak menghapus yang lain:** bila satu operasi gagal saat operasi lain berjalan, layar dibaca ulang dari penyimpanan, bukan dikembalikan ke daftar lama.
 * **Data per akun:** data rutinitas satu akun tidak pernah ditampilkan atau di-*backup* ke akun lain; saat berganti akun data lama disimpan terpisah, bukan dihapus.
-* **Pengingat mengikuti data:** setiap kali daftar rutinitas diganti dari luar (restore, ganti akun), semua pengingat disusun ulang.
+* **Pengingat mengikuti data:** setiap kali daftar rutinitas diganti dari luar (restore, ganti akun), semua pengingat disusun ulang. Hal yang sama terjadi saat aplikasi dibuka setelah diperbarui atau HP pindah zona waktu, karena alarm di Android bertahan dengan ID dan zona waktu lamanya (`HabitRepository.refreshReminders`).
 * **Rahasia tidak dalam teks biasa:** token sesi hanya di secure storage; data aplikasi dikecualikan dari backup Android (`allowBackup="false"`, `data_extraction_rules.xml`).
 * **Akses database dibatasi per pengguna:** tabel `user_data` memakai *Row Level Security* dengan kebijakan `auth.uid() = user_id`, sehingga satu akun hanya bisa membaca dan menulis barisnya sendiri.
 
@@ -342,7 +343,7 @@ rutinku_flutter/
 ├── android/app/src/main/kotlin/.../AppUpdater.kt  # Izin memasang, pemeriksaan APK, & PackageInstaller
 ├── android/app/src/main/res/raw/keep.xml     # Jaga ikon notifikasi dari R8 di build release
 │
-├── test/                                 # Pengujian otomatis (653 Unit & Widget Test)
+├── test/                                 # Pengujian otomatis (670 Unit & Widget Test)
 │   ├── onboarding_test.dart              # Panduan awal: kapan muncul, navigasi, izin, preferensi, layar kecil
 │   ├── guide_motion_test.dart            # Gerak panduan: kapan main, tidak diulang, berhenti sendiri, kurangi animasi
 │   ├── habit_menu_test.dart              # Kartu ringkas & menu rutinitas, Beranda di layar pendek
@@ -387,6 +388,7 @@ rutinku_flutter/
 │   ├── persistence_test.dart             # P5: CRUD tetap tersimpan setelah aplikasi dibuka ulang (SharedPreferences)
 │   ├── primary_button_test.dart          # Widget test PrimaryButton (teks, loading, nonaktif)
 │   ├── project_review_test.dart          # Project review (P13): koreksi progres, pengingat setelah restore, habit stacking
+│   ├── reminder_refresh_test.dart        # Pengingat disusun ulang setelah update & pindah zona, ID tetap, zona WIB/WITA/WIT
 │   ├── reminder_screen_test.dart         # Widget test halaman Pengingat (urutan, status, form edit, izin, lonceng Dashboard)
 │   ├── reminder_skip_completed_test.dart # Unit test pengingat dilewati hari ini setelah rutinitas selesai, diliburkan, atau dilewati (issue #7)
 │   ├── schedule_days_test.dart           # Jadwal per hari: model, streak, progres, analitik, alarm mingguan, form, kartu, Dashboard

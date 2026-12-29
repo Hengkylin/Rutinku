@@ -15,6 +15,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Pengingat yang "berhasil" tanpa menyentuh plugin perangkat.
 class FakeNotificationService extends Fake implements NotificationService {
   @override
+  Future<String?> refreshTimeZone() async => null;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
 
